@@ -1,0 +1,77 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { availability, baseCategories, createHours, directoryAreas, filterBusinesses, indiaWeekday, MEDICAL_CATEGORY } from '../src/lib/domain.js'
+
+const now = Date.parse('2026-12-01T13:00:00Z')
+const reported_at = '2026-12-01T12:00:00Z'
+const expires_at = '2026-12-01T16:00:00Z'
+const fresh = { verified_at: '2026-12-01T11:00:00Z', status: { code: 'open', reported_at, expires_at } }
+
+test('availability requires a verified listing, a newer report, a fresh snapshot and a future expiry', () => {
+  assert.equal(availability(fresh, now), 'open')
+  assert.equal(availability(fresh, Date.parse(expires_at)), 'unconfirmed')
+  assert.equal(availability(fresh, now, false), 'unconfirmed')
+  assert.equal(availability({ ...fresh, verified_at: null }, now), 'unconfirmed')
+  assert.equal(availability({ ...fresh, verified_at: '2026-12-01T12:30:00Z' }, now), 'unconfirmed')
+  assert.equal(availability({ ...fresh, status: { ...fresh.status, expires_at: null } }, now), 'unconfirmed')
+  assert.equal(availability({ ...fresh, status: { ...fresh.status, expires_at: '2026-12-02T00:00:00Z' } },
+    Date.parse(expires_at)), 'unconfirmed')
+})
+
+test('older demo status records also expire four hours after the last report', () => {
+  const demo = { demo: true, status: { code: 'open', reported_at, expires_at: null } }
+  assert.equal(availability(demo, now), 'open')
+  assert.equal(availability(demo, Date.parse(expires_at)), 'unconfirmed')
+  assert.equal(availability(demo, now, false), 'unconfirmed')
+})
+
+test('Telugu category and village searches work in the same query', () => {
+  const categories = new Map(baseCategories.map((category) => [category.id, category]))
+  const businesses = [
+    { id: 'one', category_id: 'medical', name: 'Example', village: 'Paderu' },
+    { id: 'two', category_id: 'medical', name: 'Example Two', village: 'Hukumpeta' },
+  ]
+  const matches = filterBusinesses(businesses, categories, { q: 'పాడేరు మందుల', filter: 'all', now })
+  assert.deepEqual(matches.map((entry) => entry.id), ['one'])
+})
+
+test('weekly 24-hour schedules and confirmed current status can be filtered independently', () => {
+  const categories = new Map()
+  const businesses = [
+    { ...fresh, id: 'one', name: 'First', hours: createHours(null, null, 'always'), status: { ...fresh.status, code: 'break' } },
+    { ...fresh, id: 'two', name: 'Second', hours: createHours(null, null, 'holiday') },
+    { id: 'three', name: 'Third', hours: createHours(null, null, 'always') },
+  ]
+  for (const [filter, matches] of [['always', ['one', 'three']], ['closed', ['one']], ['open', ['two']]]) {
+    assert.deepEqual(filterBusinesses(businesses, categories, { filter, now }).map((entry) => entry.id), matches)
+  }
+})
+
+test('area options include the named areas and combine with medical and live status filters', () => {
+  const businesses = [
+    { ...fresh, id: 'fresh-shop', name: 'First shop', category_id: MEDICAL_CATEGORY, village: 'Araku Valley' },
+    { ...fresh, id: 'expired-shop', name: 'Second shop', category_id: MEDICAL_CATEGORY, village: 'A village', mandal: 'ARAKU MANDAL',
+      status: { code: 'open', reported_at: '2026-12-01T08:00:00Z', expires_at: '2026-12-01T12:00:00Z' } },
+    { ...fresh, id: 'another-area', name: 'Third shop', category_id: MEDICAL_CATEGORY, village: 'Chintapalli' },
+    { ...fresh, id: 'temporarily-closed', name: 'Fourth shop', category_id: MEDICAL_CATEGORY, village: 'Araku',
+      status: { ...fresh.status, code: 'temporary' } },
+    { ...fresh, id: 'different-category', name: 'Restaurant', category_id: 'restaurants', village: 'Araku' },
+  ]
+  assert.deepEqual(directoryAreas(businesses).map((area) => area.name), ['A village', 'Araku', 'Chintapalli', 'Hukumpeta', 'Paderu'])
+  const options = { area: 'araku', category: MEDICAL_CATEGORY, now }
+  assert.deepEqual(filterBusinesses(businesses, new Map(), { ...options, filter: 'open' }).map((entry) => entry.id), ['fresh-shop'])
+  assert.deepEqual(filterBusinesses(businesses, new Map(), { ...options, filter: 'open', trustworthy: false }), [])
+  assert.deepEqual(filterBusinesses(businesses, new Map(), { ...options, filter: 'temporary' }).map((entry) => entry.id), ['temporarily-closed'])
+})
+
+test('India Standard Time controls the weekday and nearest sort puts unmapped results last', () => {
+  assert.equal(indiaWeekday(Date.parse('2026-12-01T19:00:00Z')), 3)
+  const businesses = [
+    { id: 'far', name: 'Far', latitude: 20, longitude: 82 },
+    { id: 'none', name: 'Unknown location', latitude: null, longitude: null },
+    { id: 'near', name: 'Near', latitude: 18.01, longitude: 82 },
+  ]
+  const origin = { latitude: 18, longitude: 82 }
+  assert.deepEqual(filterBusinesses(businesses, new Map(), { filter: 'all', sort: 'nearest', origin, now })
+    .map((entry) => entry.id), ['near', 'far', 'none'])
+})

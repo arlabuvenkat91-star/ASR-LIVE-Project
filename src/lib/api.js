@@ -1,0 +1,233 @@
+import { normalizeBusiness, STATUS_MAX_AGE_MS } from './domain'
+import { readStorage, writeStorage } from './storage'
+
+const projectUrl = import.meta.env.VITE_SUPABASE_URL?.trim()
+const publicKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
+export const isDemo = !projectUrl && !publicKey
+async function connect() {
+  try {
+    const { createClient } = await import('@supabase/supabase-js')
+    return createClient(projectUrl, publicKey)
+  } catch {
+    return null
+  }
+  return null
+}
+export const supabase = projectUrl && publicKey ? await connect() : null
+
+const bucket = 'directory-media'
+const source = () => supabase.storage.from(bucket)
+const mediaCache = new Map()
+const timeToKeepLink = 4 * 60 * 1000
+const publicCatalogKey = 'paderu-public-catalog-v1:' + projectUrl
+
+export function readCachedDirectory() {
+  const saved = readStorage(publicCatalogKey, null)
+  if (!Array.isArray(saved?.businesses) || !Array.isArray(saved.categories) || !Number.isFinite(saved.checkedAt)) return null
+  return { ...saved, clockOffset: 0, loadedAt: 0 }
+}
+
+export function cacheDirectory({ categories, businesses, checkedAt }) {
+  writeStorage(publicCatalogKey, { categories, businesses, checkedAt })
+}
+
+export function unwrap({ data, error }) {
+  if (error) throw error
+  return data
+}
+
+export async function addPhotoLinks(businesses) {
+  const paths = new Set(businesses.flatMap((business) => [...business.photos, ...business.menu]
+    .map((item) => item.storage_path).filter(Boolean)))
+  if (!paths.size) return businesses
+  const pending = [...paths].filter((path) => (mediaCache.get(path)?.expires || 0) <= Date.now())
+  for (let index = 0; index < pending.length; index += 100) {
+    const { data } = await source().createSignedUrls(pending.slice(index, index + 100), 300)
+    for (const item of data || []) {
+      if (item.signedUrl) mediaCache.set(item.path, { url: item.signedUrl, expires: Date.now() + timeToKeepLink })
+    }
+  }
+  const withLink = (item) => ({ ...item, image_url: mediaCache.get(item.storage_path)?.url })
+  return businesses.map((business) => ({
+    ...business, photos: business.photos.map(withLink), menu: business.menu.map(withLink),
+  }))
+}
+
+export async function loadDirectory(signal) {
+  const checkedAt = Date.now()
+  const categoriesRequest = supabase.from('business_categories').select('*').order('position').order('id').abortSignal(signal)
+  const listingsRequest = async () => {
+    const businesses = []
+    let cursor = null
+    let clockOffset
+    const limit = 100
+    while (true) {
+      const page = unwrap(await supabase.rpc('directory_catalog', { p_after: cursor, p_limit: limit }).abortSignal(signal))
+      // Use the request start so a slow response cannot extend a report's lifetime.
+      clockOffset ??= Date.parse(page.server_time) - checkedAt
+      businesses.push(...page.businesses.map(normalizeBusiness))
+      if (page.businesses.length < limit) break
+      cursor = page.businesses.at(-1).id
+    }
+    return { businesses, clockOffset: clockOffset || 0 }
+  }
+  const [categoriesResponse, { businesses, clockOffset }] = await Promise.all([categoriesRequest, listingsRequest()])
+  return { categories: unwrap(categoriesResponse), businesses, clockOffset, checkedAt }
+}
+
+export async function managedBusinesses(userId, all = false) {
+  const businesses = []
+  const size = 100
+  let cursor
+  while (true) {
+    let query = supabase.from('businesses').select(
+      '*, hours:business_hours(*), status:business_status(*), photos:business_photos(*), menu:restaurant_menus(*)',
+    ).order('id').limit(size)
+    if (!all) query = query.eq('owner_id', userId)
+    if (cursor) query = query.gt('id', cursor)
+    const page = unwrap(await query)
+    businesses.push(...page.map((record) => {
+      const business = normalizeBusiness(record)
+      const expires = Date.parse(business.status?.reported_at) + STATUS_MAX_AGE_MS
+      if (Number.isFinite(expires)) {
+        business.status = { ...business.status, expires_at: new Date(expires).toISOString() }
+      }
+      return business
+    }))
+    if (page.length < size) break
+    cursor = page.at(-1).id
+  }
+  const linked = await addPhotoLinks(businesses).catch(() => businesses)
+  return linked.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+}
+
+const supportedPhotoTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
+export function isValidPhoto(file) {
+  return file && file.size > 0 && file.size <= 5 * 1024 * 1024 && supportedPhotoTypes.has(file.type)
+}
+
+async function rasterizePhoto(file, maxEdge) {
+  const url = URL.createObjectURL(file)
+  try {
+    const image = await new Promise((resolve, reject) => {
+      const img = new Image()
+      img.onerror = reject
+      img.onload = () => resolve(img)
+      img.src = url
+    })
+    const scale = Math.min(1, maxEdge / Math.max(image.naturalWidth, image.naturalHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+    const context = canvas.getContext('2d')
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.drawImage(image, 0, 0, canvas.width, canvas.height)
+    return canvas
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+export async function demoPhoto(file) {
+  const canvas = await rasterizePhoto(file, 820)
+  return canvas.toDataURL('image/jpeg', 0.77)
+}
+
+async function upload(file, businessId, directory) {
+  if (!isValidPhoto(file)) throw new Error('Unsupported image')
+  // Re-encode in the browser so location metadata and original filenames stay off the service.
+  const canvas = await rasterizePhoto(file, 1700)
+  const photo = await new Promise((resolve, reject) => canvas.toBlob((blob) => {
+    if (blob) resolve(blob)
+    else reject(new Error('Unable to encode image'))
+  }, 'image/jpeg', 0.85))
+  const path = [businessId, directory, crypto.randomUUID() + '.jpg'].join('/')
+  unwrap(await source().upload(path, photo, { contentType: 'image/jpeg', upsert: false, cacheControl: '60' }))
+  return path
+}
+
+async function removeMedia(paths) {
+  if (!paths.length) return
+  for (const path of paths) mediaCache.delete(path)
+  await source().remove(paths).catch(() => {})
+}
+
+export const onlineApi = {
+  saveBusiness: async (id, details, hours) => unwrap(await supabase.rpc('save_directory_business', {
+    p_id: id, p_business: details, p_hours: hours,
+  })),
+  setStatus: async (id, code) => unwrap(await supabase.rpc('report_business_status', { p_id: id, p_code: code })),
+  moderate: async (id, action) => unwrap(await supabase.rpc('moderate_directory_business', { p_id: id, p_action: action })),
+  removeBusiness: async (business) => {
+    unwrap(await supabase.from('businesses').delete().eq('id', business.id).select('id').single())
+    await removeMedia([...business.photos, ...business.menu].map((item) => item.storage_path).filter(Boolean))
+  },
+  saveCategory: async (category, creating) => {
+    const { id, ...fields } = category
+    const table = supabase.from('business_categories')
+    const query = creating ? table.insert(category) : table.update(fields).eq('id', id)
+    return unwrap(await query.select().single())
+  },
+  addPhoto: async (business, file) => {
+    const path = await upload(file, business.id, 'photos')
+    try {
+      return unwrap(await supabase.from('business_photos').insert({
+        business_id: business.id, storage_path: path,
+        position: (business.photos.at(-1)?.position ?? -1) + 1,
+      }).select().single())
+    } catch (error) {
+      await removeMedia([path])
+      throw error
+    }
+  },
+  deletePhoto: async (photo) => {
+    unwrap(await supabase.from('business_photos').delete().eq('id', photo.id).select('id').single())
+    await removeMedia([photo.storage_path])
+  },
+  saveMenuItem: async (business, item, fields, file, removeImage) => {
+    const uploaded = file ? await upload(file, business.id, 'menu') : null
+    const storage_path = uploaded || (removeImage ? null : item?.storage_path ?? null)
+    try {
+      const table = supabase.from('restaurant_menus')
+      const query = item
+        ? table.update({ ...fields, storage_path }).eq('id', item.id)
+        : table.insert({ ...fields, storage_path, business_id: business.id, position: (business.menu.at(-1)?.position ?? -1) + 1 })
+      unwrap(await query.select().single())
+    } catch (error) {
+      if (uploaded) await removeMedia([uploaded])
+      throw error
+    }
+    if (item?.storage_path && storage_path !== item.storage_path) await removeMedia([item.storage_path])
+  },
+  deleteMenuItem: async (item) => {
+    unwrap(await supabase.from('restaurant_menus').delete().eq('id', item.id).select('id').single())
+    if (item.storage_path) await removeMedia([item.storage_path])
+  },
+  loadFavourites: async (id) => {
+    const entries = unwrap(await supabase.from('customer_favourites').select('business_id').eq('user_id', id))
+    return entries.map((entry) => entry.business_id)
+  },
+  toggleFavourite: async (businessId, userId, saved) => {
+    if (saved) {
+      unwrap(await supabase.from('customer_favourites').delete().eq('business_id', businessId).eq('user_id', userId))
+    } else {
+      const result = await supabase.from('customer_favourites').insert({ business_id: businessId })
+      if (result.error && result.error.code !== '23505') throw result.error
+    }
+  },
+  sendReport: async (id, fields) => unwrap(await supabase.from('customer_reports').insert({
+    business_id: id, reason: fields.reason, message: fields.message,
+  })),
+  sendEnquiry: async (id, fields) => unwrap(await supabase.from('customer_enquiries').insert({
+    business_id: id, reply_email: fields.reply_email, message: fields.message,
+  })),
+  sendReview: async (id, fields) => unwrap(await supabase.rpc('save_directory_review', {
+    p_id: id, p_rating: Number(fields.rating), p_body: fields.message,
+  })),
+  loadReviews: async (id) => unwrap(await supabase.rpc('directory_reviews', { p_id: id })),
+  loadReports: async () => unwrap(await supabase.from('customer_reports').select('id,business_id,reason,message,status,created_at').order('created_at', { ascending: false })),
+  loadEnquiries: async () => unwrap(await supabase.from('customer_enquiries').select('id,business_id,reply_email,message,status,created_at').order('created_at', { ascending: false })),
+  setReportState: async (id, status) => unwrap(await supabase.from('customer_reports').update({ status }).eq('id', id).select('id').single()),
+  markEnquiryRead: async (id) => unwrap(await supabase.from('customer_enquiries').update({ status: 'read' }).eq('id', id).select('id').single()),
+}
