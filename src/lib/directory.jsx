@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { addPhotoLinks, cacheDirectory, isDemo, loadDirectory, onlineApi, readCachedDirectory, supabase, unwrap } from './api'
 import { initialDemo } from './demo'
-import { baseCategories, statusExpiresAt } from './domain'
+import { baseCategories, statusExpiresAt, availability, statusLabels } from './domain'
 import { readStorage, writeStorage } from './storage'
 
 const DemoKey = 'paderu-demo-v1'
@@ -34,6 +34,9 @@ export function DirectoryProvider({ children }) {
   const [geolocation, setGeolocation] = useState('idle')
   const [guestFavourites, setGuestFavourites] = useState(() => readStorage(isDemo ? 'paderu-demo-saved' : 'paderu-saved', []))
   const [onlineFavourites, setOnlineFavourites] = useState({ userId: null, items: [] })
+  const [alerts, setAlerts] = useState([])
+  const [browserAlerts, setBrowserAlerts] = useState(() => typeof Notification !== 'undefined' && Notification.permission === 'granted' && readStorage('asr-browser-alerts', false))
+  const seenStatuses = useRef(readStorage('asr-followed-status-v1', {}))
   const refreshRef = useRef(() => Promise.resolve())
   const pendingFavourites = useRef(new Set())
   const subscriptionId = useRef(0)
@@ -252,11 +255,67 @@ export function DirectoryProvider({ children }) {
   const trustworthy = online && (isDemo || (!error && catalog.loadedAt > 0 && snapshotAge >= 0 && snapshotAge < snapshotLifetime))
   const visibleBusinesses = showMedia && catalogPhotos?.catalog === catalog ? catalogPhotos.businesses : businesses
 
+  useEffect(() => {
+    if (!saved.size || !visibleBusinesses.length) return
+    const nextSeen = { ...seenStatuses.current }
+    const freshAlerts = []
+    let changed = false
+    for (const business of visibleBusinesses) {
+      if (!saved.has(business.id)) continue
+      const code = availability(business, now, trustworthy)
+      const previous = nextSeen[business.id]
+      if (previous && previous !== code) {
+        freshAlerts.push({
+          id: business.id + ':' + Date.now(),
+          businessId: business.id,
+          name: business.name,
+          name_te: business.name_te,
+          name_hi: business.name_hi,
+          code,
+          time: Date.now(),
+        })
+        if (browserAlerts && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          try {
+            new Notification('ASR LIVE', { body: `${business.name} — ${statusLabels[code] || code}` })
+          } catch {}
+        }
+      }
+      if (previous !== code) {
+        nextSeen[business.id] = code
+        changed = true
+      }
+    }
+    if (changed) {
+      seenStatuses.current = nextSeen
+      writeStorage('asr-followed-status-v1', nextSeen)
+    }
+    if (freshAlerts.length) {
+      setAlerts((current) => [...freshAlerts, ...current].slice(0, 5))
+    }
+  }, [visibleBusinesses, saved, now, trustworthy, browserAlerts])
+
+  const enableBrowserAlerts = useCallback(async () => {
+    if (typeof Notification === 'undefined') return false
+    if (Notification.permission === 'granted') {
+      writeStorage('asr-browser-alerts', true)
+      setBrowserAlerts(true)
+      return true
+    }
+    const result = await Notification.requestPermission()
+    const granted = result === 'granted'
+    writeStorage('asr-browser-alerts', granted)
+    setBrowserAlerts(granted)
+    return granted
+  }, [])
+
+  const dismissAlerts = useCallback(() => setAlerts([]), [])
+
   return <DirectoryContext.Provider value={{
     businesses: visibleBusinesses, categories, categoryMap, isDemo, demoData, updateDemo, demoRole, openDemo,
     loading: online && loading, error, now, trustworthy, online, hasCatalog: Boolean(catalog.checkedAt), dataSaver, setDataSaver, showMedia,
     refreshDirectory, user, authReady, recovery, setRecovery, signOut,
     origin, geolocation, requestLocation, saved, toggleSaved,
+    alerts, dismissAlerts, browserAlerts, enableBrowserAlerts,
   }}>{children}</DirectoryContext.Provider>
 }
 

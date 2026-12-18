@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Activity, BadgeCheck, ClipboardList, Grid2X2, Mail, Plus, ShieldCheck, Store } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+import { Activity, BadgeCheck, Check, ClipboardList, Copy, Grid2X2, Mail, Plus, Share2, ShieldCheck, Store } from 'lucide-react'
 import { useDirectory } from '../lib/directory'
 import { useLanguage } from '../lib/language'
 import { managedBusinesses, onlineApi, supabase } from '../lib/api'
 import { demoManagement } from '../lib/demoOwner'
-import { availability, baseCategories, categoryPalette, fullTimestamp, localValue, statuses, statusLabels } from '../lib/domain'
+import { availability, baseCategories, categoryPalette, directoryAreas, fullTimestamp, localValue, matchesArea, statuses, statusLabels } from '../lib/domain'
 import { categoryIcons } from '../components/icons'
 import { DemoNotice, Empty, Modal, Notice, Pending, SignOutButton } from '../components/Shell'
 import { ListingImage, StatusPill, UpdatedTime } from '../components/ListingCard'
@@ -23,28 +23,66 @@ const ownerTabs = [
 ]
 const emptyRows = []
 
+const oneTapStatuses = [
+  { code: 'open', label: 'markShopOpen', tone: 'tap-open' },
+  { code: 'closed', label: 'markShopClosed', tone: 'tap-closed' },
+  { code: 'temporary', label: 'filterTemporary', tone: 'tap-temp' },
+  { code: 'break', label: 'filterBreak', tone: 'tap-break' },
+]
+
 function OwnerStatus({ business, busy, onSave }) {
   const { t } = useLanguage()
   const previous = business.status?.code
   const [chosen, setChosen] = useState(statuses.includes(previous) ? previous : 'open')
-  return <form className="owner-status-editor" onSubmit={(event) => { event.preventDefault(); void onSave(chosen) }}>
-    <label>{t('selectedStatus')}<select aria-label={t('selectedStatus')} value={chosen} onChange={(event) => setChosen(event.target.value)}>
-      {statuses.map((code) => <option key={code} value={code}>{t(statusLabels[code])}</option>)}
-    </select></label>
-    <button className="button button-primary" type="submit" disabled={busy}>{t('updateStatus')}</button>
-  </form>
+  return <div className="owner-status-controls">
+    <div className="owner-one-tap-wrap">
+      <span className="owner-one-tap-title">{t('oneTapTitle')}</span>
+      <div className="owner-quick-status">
+        {oneTapStatuses.map(({ code, label, tone }) => (
+          <button
+            key={code}
+            className={'button one-tap-btn ' + tone + (previous === code ? ' is-current' : '')}
+            type="button"
+            disabled={busy}
+            onClick={() => { setChosen(code); void onSave(code) }}
+          >
+            <span className="tap-dot" aria-hidden="true" />
+            <span>{t(label)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+    <form className="owner-status-editor" onSubmit={(event) => { event.preventDefault(); void onSave(chosen) }}>
+      <label>{t('selectedStatus')}<select aria-label={t('selectedStatus')} value={chosen} onChange={(event) => setChosen(event.target.value)}>
+        {statuses.map((code) => <option key={code} value={code}>{t(statusLabels[code])}</option>)}
+      </select></label>
+      <button className="button button-primary" type="submit" disabled={busy}>{t('updateStatus')}</button>
+    </form>
+  </div>
 }
 
 function DashboardListing({ business, administrator, busy, onEdit, onRemove, moderate, onStatus }) {
   const { t, language } = useLanguage()
   const { categoryMap, now, trustworthy } = useDirectory()
+  const [copied, setCopied] = useState(false)
   const category = categoryMap.get(business.category_id)
   const publicStatus = business.moderation === 'approved' ? availability(business, now, trustworthy) : 'unconfirmed'
+  const shopName = localValue(business, 'name', language)
+  const shareUrl = window.location.origin + '/business/' + encodeURIComponent(business.id)
+  const whatsappUrl = 'https://wa.me/?text=' + encodeURIComponent(`${shopName} — ${t(statusLabels[publicStatus] || statusLabels.unconfirmed)} · ASR LIVE: ${shareUrl}`)
+
+  function copyLink() {
+    navigator.clipboard?.writeText(shareUrl).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    }).catch(() => {})
+  }
+
   return <article className="dashboard-listing">
     <div className="dashboard-listing-top">
       <div className="dashboard-thumb"><ListingImage photo={business.photos[0]} category={category} name="" /></div>
       <div className="dashboard-listing-name">
-        <h3>{localValue(business, 'name', language)}</h3>
+        <h3>{shopName}</h3>
         <p>{[localValue(category, 'name', language), localValue(business, 'village', language)].filter(Boolean).join(' · ')}</p>
         <div className="dashboard-tags"><span className={'quiet-badge moderation-' + business.moderation}>{t(business.moderation)}</span>
           {business.demo ? <span className="demo-chip">{t('demo')}</span> : business.verified_at &&
@@ -68,6 +106,14 @@ function DashboardListing({ business, administrator, busy, onEdit, onRemove, mod
       <div className="owner-report-row"><div><StatusPill code={publicStatus} demo={business.demo} />
         <UpdatedTime business={business} /></div><OwnerStatus key={business.status?.reported_at || business.id}
         business={business} busy={busy} onSave={onStatus} /></div>
+      {business.moderation === 'approved' && <div className="owner-share-row">
+        <a className="button button-outline" href={whatsappUrl} target="_blank" rel="noopener noreferrer">
+          <Share2 size={15} />{t('shareWhatsApp')}
+        </a>
+        <button className="button button-outline" type="button" onClick={copyLink}>
+          {copied ? <Check size={15} /> : <Copy size={15} />}{t(copied ? 'copiedLink' : 'copyShopLink')}
+        </button>
+      </div>}
       {!business.demo && <p className="muted status-note">{t('ownerStatusHint')}</p>}
     </>}
   </article>
@@ -176,12 +222,16 @@ function StatusMonitor({ businesses }) {
 
 export default function Dashboard({ type }) {
   const administrator = type === 'admin'
-  const { t, locale } = useLanguage()
-  const { isDemo, demoData, updateDemo, user, categories, refreshDirectory } = useDirectory()
+  const { t, locale, language } = useLanguage()
+  const { isDemo, demoData, updateDemo, user, categories, refreshDirectory, businesses: catalogBusinesses } = useDirectory()
+  const { search } = useLocation()
+  const params = new URLSearchParams(search)
+  const initialVillageParam = params.get('village') || ''
   const [tab, setTab] = useState('businesses')
   const [filter, setFilter] = useState('all')
+  const [villageFilter, setVillageFilter] = useState(initialVillageParam)
   const [onlineRows, setOnlineRows] = useState({ businesses: emptyRows, messages: emptyRows, loading: !isDemo, error: false })
-  const [editor, setEditor] = useState(null)
+  const [editor, setEditor] = useState(!administrator && params.get('add') === '1' ? 'new' : null)
   const [categoryEditor, setCategoryEditor] = useState(null)
   const [removing, setRemoving] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -264,7 +314,9 @@ export default function Dashboard({ type }) {
     ['approved', businesses.filter((business) => business.moderation === 'approved').length, BadgeCheck],
     ['enquiries', inbox.filter((item) => item.status === 'new').length, Mail],
   ]
-  const listings = filter === 'all' ? businesses : businesses.filter((item) => item.moderation === filter)
+  const areaOptions = useMemo(() => directoryAreas(isDemo ? demoData.businesses : [...businesses, ...catalogBusinesses]), [isDemo, demoData, businesses, catalogBusinesses])
+  const selectedVillage = areaOptions.find((entry) => entry.id === villageFilter) || null
+  const listings = businesses.filter((item) => (filter === 'all' || item.moderation === filter) && matchesArea(item, villageFilter))
 
   return <main className="container internal-page dashboard" id="main">
     <Link className="text-button crumb" to="/">{t('backDirectory')}</Link>
@@ -288,11 +340,17 @@ export default function Dashboard({ type }) {
       {tab === 'businesses' && <>
         <div className="panel-heading dashboard-section-heading">
           <h2>{t(administrator ? 'manageListings' : 'myBusinesses')}</h2>
-          {administrator ? <select aria-label={t('approvalStatus')} value={filter} onChange={(event) => setFilter(event.target.value)}>
-            <option value="all">{t('allStatuses')}</option>
-            {['pending', 'approved', 'rejected'].map((id) => <option key={id} value={id}>{t(id)}</option>)}
-          </select> : <button className="button button-primary" type="button" disabled={busy}
-            onClick={() => showEditor('new')}><Plus size={17} />{t('addBusiness')}</button>}
+          <div className="dashboard-filters">
+            <select aria-label={t('ownerVillageFilter')} value={villageFilter} onChange={(event) => setVillageFilter(event.target.value)}>
+              <option value="">{t('allAreas')}</option>
+              {areaOptions.map((entry) => <option key={entry.id} value={entry.id}>{localValue(entry, 'name', language)}</option>)}
+            </select>
+            {administrator ? <select aria-label={t('approvalStatus')} value={filter} onChange={(event) => setFilter(event.target.value)}>
+              <option value="all">{t('allStatuses')}</option>
+              {['pending', 'approved', 'rejected'].map((id) => <option key={id} value={id}>{t(id)}</option>)}
+            </select> : <button className="button button-primary" type="button" disabled={busy}
+              onClick={() => showEditor('new')}><Plus size={17} />{t('addBusiness')}</button>}
+          </div>
         </div>
         {listings.length ? <div className="dashboard-list">{listings.map((business) => <DashboardListing
           key={business.id} business={business} administrator={administrator} busy={busy}
@@ -309,7 +367,7 @@ export default function Dashboard({ type }) {
         onUpdate={(id, status) => run(() => status ? api.setReportState(id, status) : api.markEnquiryRead(id))} />}
     </div>}
     {(editor === 'new' || selectedBusiness) && <BusinessEditor key={editor} business={selectedBusiness} categories={categories}
-      api={api} run={run} busy={busy} fault={fault} isDemo={isDemo} administrator={administrator}
+      initialVillage={selectedVillage} api={api} run={run} busy={busy} fault={fault} isDemo={isDemo} administrator={administrator}
       onClose={() => { setEditor(null); setFault(false) }} onSaved={(id) => setEditor(editor === 'new' ? id : null)} />}
     {categoryEditor && <CategoryEditor key={categoryEditor.id || 'new'} category={categoryEditor.id ? categoryEditor : null}
       onClose={() => { setCategoryEditor(null); setFault(false) }} busy={busy} fault={fault}

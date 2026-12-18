@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { Clock3, Flag, Mail, MapPin, Phone, Star, Utensils } from 'lucide-react'
+import { Check, Clock3, Copy, Flag, Mail, MapPin, Phone, Share2, Star, Utensils } from 'lucide-react'
 import { useLanguage } from '../lib/language'
 import { useDirectory } from '../lib/directory'
 import { onlineApi } from '../lib/api'
-import { availability, dayKeys, fullTimestamp, hasPoint, hoursLabel, indiaWeekday, localValue, SAMPLE_PHONE } from '../lib/domain'
+import { availability, dayKeys, fullTimestamp, hasPoint, hoursLabel, indiaWeekday, localValue, SAMPLE_PHONE, statusLabels } from '../lib/domain'
 import { DemoNotice, DirectoryNotice, Empty, Modal, Notice, Pending } from '../components/Shell'
-import { ListingActions, ListingImage, SavedButton, StatusPill, UpdatedTime, Verification } from '../components/ListingCard'
+import { ListingActions, ListingImage, SavedButton, StatusPill, TrustGauge, UpdatedTime, Verification } from '../components/ListingCard'
 
 const LeafletMap = lazy(() => import('../components/LeafletMap'))
 const observedStatuses = ['observedOpen', 'observedClosed', 'observedTemporary']
@@ -143,9 +143,12 @@ function BusinessContent({ business }) {
   const [success, setSuccess] = useState('')
   const [reviewVersion, setReviewVersion] = useState(0)
   const [photoIndex, setPhotoIndex] = useState(0)
+  const [copied, setCopied] = useState(false)
   const category = categoryMap.get(business.category_id)
   const name = localValue(business, 'name', language)
   const code = availability(business, now, trustworthy)
+  const shareUrl = window.location.origin + '/business/' + encodeURIComponent(business.id)
+  const whatsappUrl = 'https://wa.me/?text=' + encodeURIComponent(`${name} — ${t(statusLabels[code] || statusLabels.unconfirmed)} · ASR LIVE: ${shareUrl}`)
   const address = localValue(business, 'address', language)
   const village = localValue(business, 'village', language)
   const mandal = localValue(business, 'mandal', language)
@@ -184,6 +187,13 @@ function BusinessContent({ business }) {
         <div className="detail-secondary-actions">
           <button className="text-button" type="button" onClick={() => setDialog('enquiry')}><Mail size={16} />{t('sendEnquiry')}</button>
           <button className="text-button" type="button" onClick={() => setDialog('report')}><Flag size={15} />{t('reportStatus')}</button>
+          <a className="text-button" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><Share2 size={15} />{t('shareWhatsApp')}</a>
+          <button className="text-button" type="button" onClick={() => {
+            navigator.clipboard?.writeText(shareUrl).then(() => {
+              setCopied(true)
+              setTimeout(() => setCopied(false), 2000)
+            }).catch(() => {})
+          }}>{copied ? <Check size={15} /> : <Copy size={15} />}{t(copied ? 'copiedLink' : 'copyShopLink')}</button>
         </div>
       </div>
     </div>
@@ -196,6 +206,7 @@ function BusinessContent({ business }) {
         {(online || business.demo) && <Reviews business={business} refreshKey={reviewVersion} onWrite={() => setDialog('review')} />}
       </div>
       <div className="detail-stack">
+        <TrustGauge business={business} />
         <section className="detail-panel">
           <h2><Clock3 size={21} />{t('openingHours')}</h2><p className="muted">{t('openingHoursHint')}</p>
           <dl className="hours-list">{[1, 2, 3, 4, 5, 6, 0].map((day) => <div key={day} className={day === today ? 'today-hour' : ''}>

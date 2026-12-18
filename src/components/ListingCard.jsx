@@ -1,11 +1,11 @@
 import { lazy, Suspense, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, Clock3, Heart, Info, MapPin, Navigation, Phone, Store } from 'lucide-react'
+import { BadgeCheck, Clock3, Heart, Info, MapPin, Navigation, Phone, ShieldCheck, Store } from 'lucide-react'
 import { m } from 'framer-motion'
 import { useDirectory } from '../lib/directory'
 import { useLanguage } from '../lib/language'
 import {
-  availability, directionsUrl, distanceKm, fullTimestamp, hoursLabel, indiaWeekday, localValue,
+  availability, computeTrustScore, directionsUrl, distanceKm, fullTimestamp, hoursLabel, indiaWeekday, localValue,
   SAMPLE_PHONE, statusLabels, timestampLabel,
 } from '../lib/domain'
 import { categoryIcons } from './icons'
@@ -95,6 +95,54 @@ export function Verification({ business }) {
     {t(business.verified_at ? 'verified' : 'unverified')}</span>
 }
 
+export function TrustBadge({ business, now, trustworthy }) {
+  const { t } = useLanguage()
+  const trust = computeTrustScore(business, now, trustworthy)
+  return <span className={'trust-badge trust-' + trust.tier} title={t('trustScoreTitle') + ': ' + trust.score + '/100'}>
+    <ShieldCheck size={13} aria-hidden="true" />
+    <span>{t('trustShort')} <strong>{trust.score}/100</strong></span>
+  </span>
+}
+
+export function TrustGauge({ business, openReports = 0, ratingAvg = null }) {
+  const { t } = useLanguage()
+  const { now, trustworthy } = useDirectory()
+  const trust = computeTrustScore(business, now, trustworthy, { openReports, ratingAvg })
+  const arcLength = 141.37
+  const dashOffset = arcLength * (1 - trust.score / 100)
+  const tierLabel = trust.tier === 'high' ? 'trustHigh' : trust.tier === 'medium' ? 'trustMedium' : 'trustLow'
+  const factors = [
+    { key: 'trustFactorFresh', ok: trust.fresh },
+    { key: 'trustFactorIdentity', ok: trust.verified },
+    { key: 'trustFactorProfile', ok: trust.hasHours && trust.hasLocation },
+    { key: trust.openReports > 0 ? 'trustFactorFlagged' : 'trustFactorReports', ok: trust.openReports === 0 },
+  ]
+  return <section className={'detail-panel trust-panel trust-' + trust.tier} aria-label={t('trustScoreTitle')}>
+    <div className="panel-heading">
+      <h2><ShieldCheck size={20} />{t('trustScoreTitle')}</h2>
+      <span className="trust-tier-pill">{t(tierLabel)}</span>
+    </div>
+    <div className="trust-gauge-wrap">
+      <svg className="trust-gauge-svg" viewBox="0 0 120 72" aria-hidden="true">
+        <path className="trust-arc-track" d="M 15 62 A 45 45 0 0 1 105 62" />
+        <path className="trust-arc-fill" d="M 15 62 A 45 45 0 0 1 105 62"
+          style={{ strokeDasharray: arcLength, strokeDashoffset: dashOffset }} />
+      </svg>
+      <div className="trust-gauge-readout">
+        <strong>{trust.score}<span>/100</span></strong>
+      </div>
+    </div>
+    <div className="trust-bar-track" aria-hidden="true">
+      <span className="trust-bar-fill" style={{ width: trust.score + '%' }} />
+    </div>
+    <ul className="trust-factors">
+      {factors.map(({ key, ok }) => <li key={key} className={ok ? 'factor-ok' : 'factor-warn'}>
+        <span className="factor-dot" aria-hidden="true" />{t(key)}
+      </li>)}
+    </ul>
+  </section>
+}
+
 export function ListingCard({ business, eager }) {
   const { language, t, locale } = useLanguage()
   const { categoryMap, now, trustworthy, origin, showMedia } = useDirectory()
@@ -115,7 +163,13 @@ export function ListingCard({ business, eager }) {
       <SavedButton business={business} />
     </div>
     <div className="card-body">
-      <div className="card-kicker"><span className="card-category">{localValue(category, 'name', language) || t('other')}</span><Verification business={business} /></div>
+      <div className="card-kicker">
+        <span className="card-category">{localValue(category, 'name', language) || t('other')}</span>
+        <div className="card-kicker-meta">
+          <TrustBadge business={business} now={now} trustworthy={trustworthy} />
+          <Verification business={business} />
+        </div>
+      </div>
       <h3><Link to={'/business/' + business.id}>{name}</Link></h3>
       <div className="card-info">
         <div><MapPin size={16} /><span>{[address, village, mandal !== village && mandal].filter(Boolean).join(', ')}</span></div>

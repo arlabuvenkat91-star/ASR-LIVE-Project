@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect } from 'react'
+import React, { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { domAnimation, LazyMotion, MotionConfig } from 'framer-motion'
@@ -10,7 +10,7 @@ import '@fontsource/noto-sans-telugu/telugu-600.css'
 import '@fontsource/noto-sans-telugu/telugu-700.css'
 import { LanguageProvider } from './lib/language'
 import { DirectoryProvider } from './lib/directory'
-import { Footer, Header, Pending, MissingPage } from './components/Shell'
+import { Footer, Header, Pending, MissingPage, WelcomeInvite } from './components/Shell'
 import Business from './pages/Business'
 import Home from './pages/Home'
 import './styles.css'
@@ -36,11 +36,13 @@ function NavigationScroll() {
 }
 
 function App() {
+  const [welcomeOpen, setWelcomeOpen] = useState(() => window.location.pathname === '/')
   return <MotionConfig reducedMotion="user">
     <LazyMotion features={domAnimation} strict>
       <LanguageProvider>
         <DirectoryProvider>
           <BrowserRouter>
+            <WelcomeInvite open={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
             <NavigationScroll />
             <Header />
             <Suspense fallback={<main id="main" className="container internal-page"><Pending /></main>}>

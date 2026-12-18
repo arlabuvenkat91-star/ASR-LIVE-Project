@@ -94,10 +94,18 @@ function MenuEditor({ business, api, run, busy }) {
   </section>
 }
 
-export default function BusinessEditor({ business, categories, onClose, onSaved, api, run, busy, fault, isDemo, administrator }) {
+export default function BusinessEditor({ business, categories, initialVillage, onClose, onSaved, api, run, busy, fault, isDemo, administrator }) {
   const { t, language } = useLanguage()
-  const [draft, setDraft] = useState(() => Object.fromEntries(Object.entries(blankDraft).map(([key, value]) =>
-    [key, business?.[key] ?? value])))
+  const [draft, setDraft] = useState(() => {
+    const base = Object.fromEntries(Object.entries(blankDraft).map(([key, value]) => [key, business?.[key] ?? value]))
+    if (!business && initialVillage) {
+      base.village = initialVillage.name || ''
+      base.mandal = initialVillage.name || ''
+      base.village_te = initialVillage.name_te || ''
+      base.mandal_te = initialVillage.name_te || ''
+    }
+    return base
+  })
   const [hours, setHours] = useState(() => createHours().map((fallback) =>
     business?.hours.find((entry) => entry.day === fallback.day) || fallback))
   const [mapOpen, setMapOpen] = useState(false)

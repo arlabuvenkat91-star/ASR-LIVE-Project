@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { availability, baseCategories, createHours, directoryAreas, filterBusinesses, indiaWeekday, MEDICAL_CATEGORY } from '../src/lib/domain.js'
+import {
+  availability, baseCategories, computeTrustScore, createHours, directoryAreas,
+  filterBusinesses, indiaWeekday, MEDICAL_CATEGORY, parseVoiceQuery,
+} from '../src/lib/domain.js'
 
 const now = Date.parse('2026-12-01T13:00:00Z')
 const reported_at = '2026-12-01T12:00:00Z'
@@ -74,4 +77,30 @@ test('India Standard Time controls the weekday and nearest sort puts unmapped re
   const origin = { latitude: 18, longitude: 82 }
   assert.deepEqual(filterBusinesses(businesses, new Map(), { filter: 'all', sort: 'nearest', origin, now })
     .map((entry) => entry.id), ['near', 'far', 'none'])
+})
+
+test('trust score reflects freshness, identity, completeness and open reports', () => {
+  const verifiedFresh = {
+    verified_at: '2026-12-01T11:00:00Z',
+    latitude: 18.08,
+    longitude: 82.66,
+    hours: createHours('08:00', '21:00'),
+    status: { code: 'open', reported_at: '2026-12-01T12:45:00Z', expires_at },
+  }
+  const high = computeTrustScore(verifiedFresh, now, true, { openReports: 0, ratingAvg: 5 })
+  const penalized = computeTrustScore({ ...verifiedFresh, verified_at: null }, now, true, { openReports: 2 })
+  assert.ok(high.score >= 90)
+  assert.equal(high.tier, 'high')
+  assert.ok(penalized.score < high.score)
+})
+
+test('voice query parser detects Telugu, English and Hindi intents for village, category and status', () => {
+  const te = parseVoiceQuery('పాడేరు లో ఓపెన్ లో ఉన్న మెడికల్ షాప్స్ చూపించు', baseCategories, [])
+  assert.deepEqual(te, { q: '', area: 'paderu', category: 'medical', status: 'open' })
+
+  const hi = parseVoiceQuery('पदेरु में खुली मेडिकल दुकान दिखाओ', baseCategories, [])
+  assert.deepEqual(hi, { q: '', area: 'paderu', category: 'medical', status: 'open' })
+
+  const en = parseVoiceQuery('closed grocery in Hukumpeta', baseCategories, [])
+  assert.deepEqual(en, { q: '', area: 'hukumpeta', category: 'grocery', status: 'closed' })
 })

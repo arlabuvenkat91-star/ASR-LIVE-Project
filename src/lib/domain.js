@@ -5,6 +5,12 @@ export const STATUS_MAX_AGE_MS = 4 * 60 * 60 * 1000
 export const MEDICAL_CATEGORY = 'medical'
 const weekdayInIndia = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, weekday: 'long' })
 
+export function localeForLanguage(language) {
+  if (language === 'te') return 'te-IN'
+  if (language === 'hi') return 'hi-IN'
+  return 'en-IN'
+}
+
 export const statuses = ['open', 'closed', 'temporary', 'break', 'holiday', 'emergency']
 export const statusLabels = {
   open: 'statusOpen',
@@ -21,24 +27,26 @@ export const dayKeys = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 
 export const categoryPalette = ['mint', 'rose', 'peach', 'lilac', 'lime', 'aqua', 'lavender', 'blue']
 
 export const baseCategories = [
-  [MEDICAL_CATEGORY, 'Medical Stores', 'మందుల దుకాణాలు', 'medical', 'mint'],
-  ['clinics', 'Hospitals & Clinics', 'ఆసుపత్రులు, క్లినిక్‌లు', 'clinics', 'rose'],
-  ['restaurants', 'Restaurants', 'రెస్టారెంట్లు', 'restaurants', 'peach'],
-  ['hotels', 'Hotels', 'హోటళ్లు', 'hotels', 'lilac'],
-  ['grocery', 'Grocery Stores', 'కిరాణా దుకాణాలు', 'grocery', 'lime'],
-  ['supermarkets', 'Supermarkets', 'సూపర్‌మార్కెట్లు', 'supermarkets', 'aqua'],
-  ['clothing', 'Clothing Shops', 'బట్టల దుకాణాలు', 'clothing', 'lavender'],
-  ['electronics', 'Electronics Shops', 'ఎలక్ట్రానిక్స్ దుకాణాలు', 'electronics', 'blue'],
-  ['mobile', 'Mobile Shops', 'మొబైల్ దుకాణాలు', 'mobile', 'blue'],
-  ['bakeries', 'Bakeries', 'బేకరీలు', 'bakeries', 'peach'],
-  ['coffee', 'Tea & Coffee Shops', 'టీ, కాఫీ దుకాణాలు', 'coffee', 'peach'],
-  ['produce', 'Fruits & Vegetables', 'పండ్లు, కూరగాయలు', 'produce', 'lime'],
-  ['salons', 'Salons', 'సెలూన్లు', 'salons', 'lilac'],
-  ['hardware', 'Hardware Shops', 'హార్డ్‌వేర్ దుకాణాలు', 'hardware', 'aqua'],
-  ['auto', 'Automobile Services', 'వాహన సేవలు', 'auto', 'blue'],
-  ['repair', 'Repair Centers', 'మరమ్మత్తు కేంద్రాలు', 'repair', 'mint'],
-  ['other', 'Other Local Businesses', 'ఇతర స్థానిక వ్యాపారాలు', 'other', 'lavender'],
-].map(([id, name, name_te, icon, tone], index) => ({ id, name, name_te, icon, tone, position: index * 10, active: true }))
+  [MEDICAL_CATEGORY, 'Medical Stores', 'మందుల దుకాణాలు', 'मेडिकल स्टोर', 'medical', 'mint'],
+  ['clinics', 'Hospitals & Clinics', 'ఆసుపత్రులు, క్లినిక్‌లు', 'अस्पताल और क्लिनिक', 'clinics', 'rose'],
+  ['restaurants', 'Restaurants', 'రెస్టారెంట్లు', 'रेस्टोरेंट', 'restaurants', 'peach'],
+  ['hotels', 'Hotels', 'హోటళ్లు', 'होटल', 'hotels', 'lilac'],
+  ['grocery', 'Grocery Stores', 'కిరాణా దుకాణాలు', 'किराना स्टोर', 'grocery', 'lime'],
+  ['supermarkets', 'Supermarkets', 'సూపర్‌మార్కెట్లు', 'सुपरमार्केट', 'supermarkets', 'aqua'],
+  ['clothing', 'Clothing Shops', 'బట్టల దుకాణాలు', 'कपड़ों की दुकानें', 'clothing', 'lavender'],
+  ['electronics', 'Electronics Shops', 'ఎలక్ట్రానిక్స్ దుకాణాలు', 'इलेक्ट्रॉनिक्स दुकानें', 'electronics', 'blue'],
+  ['mobile', 'Mobile Shops', 'మొబైల్ దుకాణాలు', 'मोबाइल दुकानें', 'mobile', 'blue'],
+  ['bakeries', 'Bakeries', 'బేకరీలు', 'बेकरी', 'bakeries', 'peach'],
+  ['coffee', 'Tea & Coffee Shops', 'టీ, కాఫీ దుకాణాలు', 'चाय और कॉफी दुकानें', 'coffee', 'peach'],
+  ['produce', 'Fruits & Vegetables', 'పండ్లు, కూరగాయలు', 'फल और सब्ज़ियाँ', 'produce', 'lime'],
+  ['salons', 'Salons', 'సెలూన్లు', 'सैलून', 'salons', 'lilac'],
+  ['hardware', 'Hardware Shops', 'హార్డ్‌వేర్ దుకాణాలు', 'हार्डवेयर दुकानें', 'hardware', 'aqua'],
+  ['auto', 'Automobile Services', 'వాహన సేవలు', 'ऑटोमोबाइल सेवाएँ', 'auto', 'blue'],
+  ['repair', 'Repair Centers', 'మరమ్మత్తు కేంద్రాలు', 'मरम्मत केंद्र', 'repair', 'mint'],
+  ['other', 'Other Local Businesses', 'ఇతర స్థానిక వ్యాపారాలు', 'अन्य स्थानीय दुकानें', 'other', 'lavender'],
+].map(([id, name, name_te, name_hi, icon, tone], index) => ({
+  id, name, name_te, name_hi, icon, tone, position: index * 10, active: true,
+}))
 
 export const locationNames = {
   paderu: 'పాడేరు',
@@ -50,15 +58,33 @@ export const locationNames = {
   ananthagiri: 'అనంతగిరి',
   dumbriguda: 'డుంబ్రిగుడ',
   munchingiputtu: 'ముంచింగిపుట్టు',
-  'pedabayalu': 'పెదబయలు',
+  pedabayalu: 'పెదబయలు',
   'araku mandal': 'అరకు మండలం',
   'paderu mandal': 'పాడేరు మండలం',
+}
+
+export const locationNamesHi = {
+  paderu: 'पदेरु',
+  hukumpeta: 'हुकुमपेटा',
+  'g. madugula': 'जी. माडुगुला',
+  araku: 'अराकू',
+  'araku valley': 'अराकू वैली',
+  chintapalli: 'चिंतापल्ली',
+  ananthagiri: 'अनंतगिरी',
+  dumbriguda: 'डुम्ब्रीगुडा',
+  munchingiputtu: 'मुंचिंगिपुट्टु',
+  pedabayalu: 'पेदाबयालु',
+  'araku mandal': 'अराकू मंडल',
+  'paderu mandal': 'पदेरु मंडल',
 }
 
 export function localValue(record, key, language) {
   if (!record) return ''
   const value = record[key] ?? ''
-  return language === 'te' ? record[key + '_te'] || locationNames[String(value).toLowerCase()] || value : value
+  const lower = String(value).toLowerCase()
+  if (language === 'te') return record[key + '_te'] || locationNames[lower] || value
+  if (language === 'hi') return record[key + '_hi'] || locationNamesHi[lower] || value
+  return value
 }
 
 export function availability(business, now, trustworthy = true) {
@@ -81,6 +107,51 @@ export function businessUpdate(business) {
   return business.updated_at
 }
 
+export function computeTrustScore(business, now, trustworthy = true, options = {}) {
+  const { openReports = 0, ratingAvg = null } = options
+  const statusCode = availability(business, now, trustworthy)
+  const reported = Date.parse(business.status?.reported_at)
+  const ageMinutes = Number.isFinite(reported) ? Math.max(0, (now - reported) / 60000) : Infinity
+
+  // Freshness points (0–40)
+  let freshness = 10
+  if (statusCode !== 'unconfirmed') {
+    if (ageMinutes <= 30) freshness = 40
+    else if (ageMinutes <= 90) freshness = 36
+    else if (ageMinutes <= 180) freshness = 30
+    else freshness = 24
+  } else if (Number.isFinite(ageMinutes) && ageMinutes <= 1440) {
+    freshness = 16
+  }
+
+  // Identity verification (0–30)
+  const verified = Boolean(business.verified_at) || Boolean(business.demo && statusCode !== 'unconfirmed')
+  const identity = business.verified_at ? 30 : (business.demo && statusCode !== 'unconfirmed' ? 26 : 10)
+
+  // Profile & schedule completeness (0–20)
+  const hasHours = Array.isArray(business.hours) && business.hours.length >= 7
+  const hasLocation = hasPoint(business)
+  const completeness = 8 + (hasHours ? 7 : 0) + (hasLocation ? 5 : 0)
+
+  // Community accuracy (0–10)
+  const ratingBonus = Number.isFinite(ratingAvg) ? Math.round((ratingAvg / 5) * 4) : 2
+  const penalty = Math.min(18, Math.max(0, openReports) * 9)
+  const community = Math.max(0, 6 + ratingBonus - penalty)
+
+  const score = Math.max(15, Math.min(99, freshness + identity + completeness + community))
+  const tier = score >= 85 ? 'high' : score >= 65 ? 'medium' : 'low'
+
+  return {
+    score,
+    tier,
+    verified,
+    fresh: statusCode !== 'unconfirmed',
+    hasHours,
+    hasLocation,
+    openReports,
+  }
+}
+
 export function createHours(opens = '09:00', closes = '20:00', mode = 'hours') {
   return dayKeys.map((_, day) => ({
     day,
@@ -97,7 +168,7 @@ export function indiaWeekday(now) {
 
 export function formatHour(value, language) {
   const [hour, minute] = String(value).split(':').map(Number)
-  return new Intl.DateTimeFormat(language === 'te' ? 'te-IN' : 'en-IN', {
+  return new Intl.DateTimeFormat(localeForLanguage(language), {
     hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'UTC',
   }).format(Date.UTC(2024, 0, 1, hour, minute))
 }
@@ -114,7 +185,7 @@ export function hoursLabel(day, language, t) {
 export function timestampLabel(timestamp, language, now, t) {
   const time = Date.parse(timestamp)
   if (!Number.isFinite(time)) return t('noUpdate')
-  const locale = language === 'te' ? 'te-IN' : 'en-IN'
+  const locale = localeForLanguage(language)
   const minutes = Math.floor((now - time) / 60000)
   if (minutes >= 0 && minutes < 1) return t('justNow')
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'always' })
@@ -126,7 +197,7 @@ export function timestampLabel(timestamp, language, now, t) {
 export function fullTimestamp(timestamp, language) {
   const time = Date.parse(timestamp)
   if (!Number.isFinite(time)) return undefined
-  return new Intl.DateTimeFormat(language === 'te' ? 'te-IN' : 'en-IN', {
+  return new Intl.DateTimeFormat(localeForLanguage(language), {
     dateStyle: 'medium', timeStyle: 'short', timeZone: TIME_ZONE,
   }).format(time) + ' IST'
 }
@@ -160,37 +231,105 @@ export function directoryAreas(businesses) {
   const featuredAreas = ['Paderu', 'Chintapalli', 'Araku', 'Hukumpeta']
   const options = new Map(featuredAreas.map((name) => {
     const id = areaKey(name)
-    return [id, { id, name, name_te: locationNames[id] }]
+    return [id, { id, name, name_te: locationNames[id], name_hi: locationNamesHi[id] }]
   }))
   for (const business of businesses) {
     for (const field of ['village', 'mandal']) {
       const id = areaKey(business[field])
       if (id && !options.has(id)) {
-        options.set(id, { id, name: business[field].trim(), name_te: localValue(business, field, 'te') })
+        options.set(id, {
+          id,
+          name: business[field].trim(),
+          name_te: localValue(business, field, 'te'),
+          name_hi: localValue(business, field, 'hi'),
+        })
       }
     }
   }
   return [...options.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
+export function matchesArea(business, area) {
+  const selectedArea = areaKey(area)
+  return !selectedArea || selectedArea === areaKey(business.village) || selectedArea === areaKey(business.mandal)
+}
+
+const voiceCategoryAliases = {
+  medical: ['medical', 'pharmacy', 'chemist', 'medicine', 'tablet', 'మెడికల్', 'మందుల', 'ఫార్మసీ', 'మందు', 'मेडिकल', 'दवा', 'फार्मेसी'],
+  clinics: ['clinic', 'hospital', 'doctor', 'ఆసుపత్రి', 'క్లినిక్', 'డాక్టర్', 'अस्पताल', 'क्लिनिक', 'डॉक्टर'],
+  restaurants: ['restaurant', 'food', 'meals', 'tiffin', 'hotel', 'రెస్టారెంట్', 'భోజనం', 'టిఫిన్', 'వంటశాల', 'रेस्टोरेंट', 'खाना', 'भोजन'],
+  grocery: ['grocery', 'kirana', 'provision', 'కిరాణా', 'సరుకులు', 'किराना', 'राशन'],
+  coffee: ['coffee', 'tea', 'cafe', 'కాఫీ', 'టీ', 'కేఫ్', 'कॉफी', 'चाय', 'कैफे'],
+  bakeries: ['bakery', 'cake', 'bread', 'బేకరీ', 'केक', 'बेकरी'],
+  hotels: ['guesthouse', 'stay', 'lodge', 'room', 'బస', 'లాడ్జి', 'होटल', 'लॉज'],
+}
+
+export function parseVoiceQuery(transcript, categories = [], businesses = []) {
+  const raw = normalize(transcript)
+  if (!raw) return { q: '' }
+  const areas = directoryAreas(businesses)
+  let detectedArea = ''
+  for (const area of areas) {
+    const names = [area.id, area.name, area.name_te, area.name_hi].map(normalize).filter(Boolean)
+    if (names.some((token) => raw.includes(token))) {
+      detectedArea = area.id
+      break
+    }
+  }
+
+  let detectedCategory = ''
+  for (const category of categories) {
+    const labels = [category.id, category.name, category.name_te, category.name_hi].map(normalize).filter(Boolean)
+    if (labels.some((token) => token.length > 2 && raw.includes(token))) {
+      detectedCategory = category.id
+      break
+    }
+  }
+  if (!detectedCategory) {
+    for (const [id, aliases] of Object.entries(voiceCategoryAliases)) {
+      if (aliases.some((alias) => raw.includes(normalize(alias)))) {
+        detectedCategory = id
+        break
+      }
+    }
+  }
+
+  let detectedStatus = ''
+  if (['open', 'ఓపెన్', 'తెరిచి', 'खुली', 'खुला', 'चालू'].some((w) => raw.includes(w))) detectedStatus = 'open'
+  else if (['break', 'విరామం', 'ब्रेक'].some((w) => raw.includes(w))) detectedStatus = 'break'
+  else if (['temporarily', 'తాత్కాలిక', 'अस्थायी'].some((w) => raw.includes(w))) detectedStatus = 'temporary'
+  else if (['closed', 'మూసి', 'బంద్', 'बंद'].some((w) => raw.includes(w))) detectedStatus = 'closed'
+
+  if (detectedArea || detectedCategory || detectedStatus) {
+    return {
+      q: '',
+      area: detectedArea,
+      category: detectedCategory,
+      status: detectedStatus || 'open',
+    }
+  }
+  return { q: transcript.trim(), status: 'all' }
+}
+
 export function filterBusinesses(businesses, categories, options) {
   const { q, category, area, filter, sort, now, trustworthy, origin, saved } = options
-  const selectedArea = areaKey(area)
   const words = normalize(q).split(/\s+/).filter(Boolean)
   return businesses.filter((business) => {
     if (category && business.category_id !== category) return false
-    if (selectedArea && selectedArea !== areaKey(business.village) && selectedArea !== areaKey(business.mandal)) return false
+    if (!matchesArea(business, area)) return false
     const status = availability(business, now, trustworthy)
     if (filter === 'open' && status !== 'open') return false
     if (filter === 'closed' && !closedStatuses.includes(status)) return false
     if (filter === 'temporary' && status !== 'temporary') return false
+    if (filter === 'break' && status !== 'break') return false
     if (filter === 'always' && !dayKeys.every((_, day) => business.hours?.some((entry) => entry.day === day && entry.mode === 'always'))) return false
     if (filter === 'saved' && !saved.has(business.id)) return false
     if (!words.length) return true
     const group = categories.get(business.category_id)
-    const searchable = [business.name, business.name_te, business.mandal, business.village,
+    const searchable = [business.name, business.name_te, business.name_hi, business.mandal, business.village,
       localValue(business, 'mandal', 'te'), localValue(business, 'village', 'te'),
-      business.address, business.address_te, group?.name, group?.name_te].map(normalize).join(' ')
+      localValue(business, 'mandal', 'hi'), localValue(business, 'village', 'hi'),
+      business.address, business.address_te, group?.name, group?.name_te, group?.name_hi].map(normalize).join(' ')
     return words.every((word) => searchable.includes(word))
   }).sort((a, b) => {
     const recent = Date.parse(businessUpdate(b)) - Date.parse(businessUpdate(a))

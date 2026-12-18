@@ -1,15 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { ChevronDown, CircleAlert, Compass, Globe2, Grid2X2, LogOut, Map, MapPin, Menu, Plus, Store, X } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Bell, ChevronDown, ChevronRight, CircleAlert, Compass, Globe2, Grid2X2, Heart, LogOut, Map, MapPin, Menu, Plus, Search, ShieldCheck, Sparkles, Store, UserRound, X } from 'lucide-react'
 import { useLanguage } from '../lib/language'
 import { useDirectory } from '../lib/directory'
 
 export function Brand() {
   const { t } = useLanguage()
-  return <Link to="/" className="brand" aria-label={'Paderu Live · ' + t('brandTag')}>
-    <img src="/paderu.svg" width="42" height="42" alt="" className="brand-icon" />
+  return <Link to="/" className="brand" aria-label={'ASR LIVE · ' + t('brandTag')}>
+    <img src="/paderu.svg" width="40" height="40" alt="" className="brand-icon" />
     <span className="brand-text">
-      <span className="brand-name">PADERU <strong>LIVE</strong></span>
+      <span className="brand-name">ASR <strong>LIVE</strong></span>
       <span className="brand-tag">{t('brandTag')}</span>
     </span>
   </Link>
@@ -18,39 +18,60 @@ export function Brand() {
 function LanguageSelect() {
   const { language, setLanguage, t } = useLanguage()
   return <label className="language-select">
-    <Globe2 size={17} aria-hidden="true" />
+    <Globe2 size={15} aria-hidden="true" />
     <select aria-label={t('changeLanguage')} value={language} onChange={(event) => setLanguage(event.target.value)}>
       <option value="en">{t('english')}</option>
       <option value="te">{t('telugu')}</option>
+      <option value="hi">{t('hindi')}</option>
     </select>
-    <ChevronDown size={13} className="language-chevron" aria-hidden="true" />
+    <ChevronDown size={12} className="language-chevron" aria-hidden="true" />
   </label>
 }
 
 export function Header() {
   const { t } = useLanguage()
+  const { alerts } = useDirectory()
   const { key, pathname, hash, search } = useLocation()
   const [navKey, setNavKey] = useState(null)
   const menuOpen = navKey === key
-  const map = new URLSearchParams(search).get('view') === 'map'
+  const params = new URLSearchParams(search)
+  const map = params.get('view') === 'map'
+  const savedOnly = params.get('status') === 'saved'
   const links = [
-    { link: '/', label: 'discover', icon: Compass, active: pathname === '/' && !map && hash !== '#categories' },
+    { link: '/', label: 'discover', icon: Compass, active: pathname === '/' && !map && !savedOnly && hash !== '#categories' },
     { link: '/#categories', label: 'categories', icon: Grid2X2, active: pathname === '/' && hash === '#categories' },
     { link: '/?view=map&status=all#directory', label: 'mapView', icon: Map, active: pathname === '/' && map },
+    { link: '/?status=saved#directory', label: 'saved', icon: Heart, active: pathname === '/' && savedOnly, count: alerts.length },
   ]
-  const renderLinks = () => links.map(({ link, label, icon: Icon, active }) => <Link
+  const renderLinks = () => links.map(({ link, label, icon: Icon, active, count }) => <Link
     key={label} to={link} className={'nav-link' + (active ? ' nav-current' : '')}
     aria-current={active ? 'page' : undefined} onClick={() => setNavKey(null)}
-  ><Icon size={16} />{t(label)}</Link>)
+  ><Icon size={15} />{t(label)}{count > 0 && <span className="nav-badge">{count}</span>}</Link>)
 
   return <header className="site-header">
     <a href="#main" className="skip-link">{t('skipContent')}</a>
+    <div className="header-utility-wrap">
+      <div className="container header-utility">
+        <div className="utility-links">
+          {alerts.length > 0 && <Link to="/?status=saved#directory" className="utility-link utility-alert">
+            <Bell size={13} />{alerts.length} {t('followUpdatesTitle')}
+          </Link>}
+          <Link to="/#directory" className="utility-link"><Search size={13} />{t('search')}</Link>
+          <Link to="/owner" className="utility-link"><Store size={13} />{t('ownerLogin')}</Link>
+          <Link to="/account" className="utility-link"><UserRound size={13} />{t('account')}</Link>
+          <Link to="/admin" className="utility-link"><ShieldCheck size={13} />{t('adminPortal')}</Link>
+        </div>
+        <LanguageSelect />
+      </div>
+    </div>
     <div className="container header-layout">
       <Brand />
       <nav className="desktop-nav" aria-label={t('discover')}>{renderLinks()}</nav>
       <div className="header-actions">
-        <LanguageSelect />
-        <Link className="button button-primary header-owner" to="/owner"><Plus size={17} />{t('listBusiness')}</Link>
+        <Link className="button button-cta header-owner" to="/owner">
+          <span>{t('listBusiness')}</span>
+          <span className="cta-chevron" aria-hidden="true"><ChevronRight size={15} /></span>
+        </Link>
         <button className="icon-button mobile-menu-button" type="button" aria-expanded={menuOpen} aria-controls="mobile-nav"
           aria-label={t(menuOpen ? 'close' : 'openNavigation')} onClick={() => setNavKey(menuOpen ? null : key)}>
           {menuOpen ? <X size={21} /> : <Menu size={21} />}
@@ -59,8 +80,9 @@ export function Header() {
     </div>
     <nav className="container mobile-nav" id="mobile-nav" hidden={!menuOpen} aria-label={t('discover')}>
       {renderLinks()}
-      <Link className="button button-primary" to="/owner" onClick={() => setNavKey(null)}><Plus size={17} />{t('listBusiness')}</Link>
-      <Link className="nav-link" to="/account" onClick={() => setNavKey(null)}>{t('account')}</Link>
+      <Link className="nav-link" to="/account" onClick={() => setNavKey(null)}><UserRound size={15} />{t('account')}</Link>
+      <Link className="nav-link" to="/admin" onClick={() => setNavKey(null)}><ShieldCheck size={15} />{t('adminPortal')}</Link>
+      <Link className="button button-cta" to="/owner" onClick={() => setNavKey(null)}><Plus size={16} />{t('listBusiness')}</Link>
     </nav>
   </header>
 }
@@ -160,6 +182,87 @@ export function Modal({ title, onClose, children, wide = false }) {
       <div className="dialog-head"><h2 id={id}>{title}</h2><button type="button" className="icon-button" onClick={onClose}
         aria-label={t('close')}><X size={20} /></button></div>
       {children}
+    </div>
+  </dialog>
+}
+
+export function WelcomeInvite({ open, onClose }) {
+  const ref = useRef(null)
+  const id = useId()
+  const navigate = useNavigate()
+  const { t, language, setLanguage } = useLanguage()
+
+  useEffect(() => {
+    const dialog = ref.current
+    if (!dialog) return undefined
+    if (open && !dialog.open) dialog.showModal()
+    else if (!open && dialog.open) dialog.close()
+    return () => { if (dialog.open) dialog.close() }
+  }, [open])
+
+  if (!open) return null
+
+  return <dialog ref={ref} className="dialog welcome-dialog" aria-labelledby={id}
+    onCancel={(event) => { event.preventDefault(); onClose() }}
+    onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <div className="welcome-card">
+      <div className="welcome-banner" aria-hidden="true">
+        <img src="/images/eastern-ghats.jpg" alt="" className="welcome-banner-img" />
+        <div className="welcome-banner-scrim" />
+      </div>
+      <div className="welcome-body">
+        <div className="welcome-top">
+          <span className="welcome-badge"><Sparkles size={14} aria-hidden="true" />{t('welcomeBadge')}</span>
+          <div className="welcome-controls">
+            <div className="welcome-lang-group" role="group" aria-label={t('changeLanguage')}>
+              {[['en', 'English'], ['te', 'తెలుగు'], ['hi', 'हिन्दी']].map(([code, label]) => (
+                <button key={code} type="button"
+                  className={'welcome-lang-chip' + (language === code ? ' is-active' : '')}
+                  onClick={() => setLanguage(code)}>{label}</button>
+              ))}
+            </div>
+            <button type="button" className="icon-button" onClick={onClose} aria-label={t('close')}><X size={20} /></button>
+          </div>
+        </div>
+        <div className="welcome-brand">
+          <img src="/paderu.svg" width="48" height="48" alt="" className="brand-icon" />
+          <div>
+            <h2 id={id}>{t('welcomeTitle')}</h2>
+            <p className="welcome-region"><MapPin size={14} aria-hidden="true" />{t('region')}</p>
+          </div>
+        </div>
+        <p className="welcome-invite">{t('welcomeInvite')}</p>
+        <div className="welcome-choices">
+          <button type="button" className="welcome-choice choice-lime" onClick={() => {
+            onClose()
+            navigate({ pathname: '/', search: 'status=open', hash: '#directory' })
+          }}>
+            <span className="choice-icon badge-lime"><Search size={18} strokeWidth={2.3} /></span>
+            <span className="choice-text">
+              <strong>{t('welcomeFinderCta')}</strong>
+              <small>{t('welcomeFinderDesc')}</small>
+            </span>
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+          <button type="button" className="welcome-choice choice-cyan" onClick={() => {
+            onClose()
+            navigate('/owner')
+          }}>
+            <span className="choice-icon badge-cyan"><Store size={18} strokeWidth={2.2} /></span>
+            <span className="choice-text">
+              <strong>{t('welcomeOwnerCta')}</strong>
+              <small>{t('welcomeOwnerDesc')}</small>
+            </span>
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="welcome-actions">
+          <button type="button" className="button button-cta" onClick={onClose}>
+            <span>{t('enterWebsite')}</span>
+            <span className="cta-chevron" aria-hidden="true"><ChevronRight size={15} /></span>
+          </button>
+        </div>
+      </div>
     </div>
   </dialog>
 }
