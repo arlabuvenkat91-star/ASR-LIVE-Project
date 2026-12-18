@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   availability, baseCategories, computeTrustScore, createHours, directoryAreas,
-  filterBusinesses, indiaWeekday, MEDICAL_CATEGORY, parseVoiceQuery,
+  filterBusinesses, indiaWeekday, MEDICAL_CATEGORY, parseGoogleMapsUrl, parseVoiceQuery,
+  validateOwnerRegistration,
 } from '../src/lib/domain.js'
 
 const now = Date.parse('2026-12-01T13:00:00Z')
@@ -103,4 +104,44 @@ test('voice query parser detects Telugu, English and Hindi intents for village, 
 
   const en = parseVoiceQuery('closed grocery in Hukumpeta', baseCategories, [])
   assert.deepEqual(en, { q: '', area: 'hukumpeta', category: 'grocery', status: 'closed' })
+})
+
+test('Google Maps URL parser extracts coordinates and validates owner registration', () => {
+  const coords = parseGoogleMapsUrl('https://www.google.com/maps/place/Paderu/@18.0842,82.6666,17z')
+  assert.equal(coords.valid, true)
+  assert.equal(coords.latitude, 18.0842)
+  assert.equal(coords.longitude, 82.6666)
+  assert.equal(parseGoogleMapsUrl('javascript:alert(1)').valid, false)
+
+  const badPass = validateOwnerRegistration({
+    ownerName: 'Ravi Kumar',
+    mobile: '9876543210',
+    email: 'ravi@example.com',
+    shopName: 'ASR Medical',
+    categoryId: 'medical',
+    address: 'Main Road',
+    village: 'Paderu',
+    district: 'Alluri Sitharama Raju',
+    googleMapsUrl: 'https://maps.google.com/?q=18.08,82.66',
+    password: 'password123',
+    confirmPassword: 'different',
+  })
+  assert.equal(badPass.valid, false)
+  assert.equal(badPass.errorKey, 'passwordMismatch')
+
+  const ok = validateOwnerRegistration({
+    ownerName: 'Ravi Kumar',
+    mobile: '+91 98765 43210',
+    email: 'ravi@example.com',
+    shopName: 'ASR Medical',
+    categoryId: 'medical',
+    address: 'Main Road',
+    village: 'Paderu',
+    district: 'Alluri Sitharama Raju',
+    googleMapsUrl: 'https://maps.google.com/?q=18.08,82.66',
+    password: 'password123',
+    confirmPassword: 'password123',
+  })
+  assert.equal(ok.valid, true)
+  assert.equal(ok.maps.latitude, 18.08)
 })

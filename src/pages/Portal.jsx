@@ -71,6 +71,9 @@ function AuthCard({ type, returnTo }) {
         openDemo(type)
         if (returnTo) navigate(returnTo, { replace: true })
       }}>{t(config.demo)}</button>
+      {type === 'owner' && <div className="auth-alternates">
+        <Link className="text-button" to="/register">{t('goToRegisterPage')}</Link>
+      </div>}
     </> : !supabase ? <Notice error>{t('setupError')}</Notice> : <>
       {info && <Notice>{t(info)}</Notice>}
       <form className="form-stack" onSubmit={submit} key={mode}>
@@ -85,7 +88,9 @@ function AuthCard({ type, returnTo }) {
       </form>
       <div className="auth-alternates">
         {mode === 'signin' ? <>
-          {config.register && <button className="text-button" type="button" onClick={() => changeMode('register')}>{t('createAccount')}</button>}
+          {type === 'owner'
+            ? <Link className="text-button" to="/register">{t('goToRegisterPage')}</Link>
+            : config.register && <button className="text-button" type="button" onClick={() => changeMode('register')}>{t('createAccount')}</button>}
           <button className="text-button" type="button" onClick={() => changeMode('reset')}>{t('forgottenPassword')}</button>
         </> : <button className="text-button" type="button" onClick={() => changeMode('signin')}>{t('signIn')}</button>}
       </div>
@@ -136,7 +141,7 @@ function CustomerAccount() {
 
 export default function Portal({ type }) {
   const { t } = useLanguage()
-  const { isDemo, demoRole, user, authReady, recovery } = useDirectory()
+  const { isDemo, demoRole, user, profile, authReady, recovery } = useDirectory()
   const [adminCheck, setAdminCheck] = useState(null)
   const [adminAttempt, setAdminAttempt] = useState(0)
   const { search } = useLocation()
@@ -146,6 +151,7 @@ export default function Portal({ type }) {
   const checkUser = !isDemo && type === 'admin' ? user?.id : undefined
   const currentCheck = adminCheck?.id === checkUser && adminCheck?.attempt === adminAttempt ? adminCheck : null
   const isCheckingAdmin = Boolean(checkUser && !currentCheck)
+  const ownerDenied = type === 'owner' && !isDemo && Boolean(user) && profile?.role === 'PUBLIC_USER'
 
   useEffect(() => {
     if (!checkUser || !supabase) {
@@ -165,12 +171,20 @@ export default function Portal({ type }) {
 
   if (authReady && hasSession && returnTo && !recovery) return <Navigate to={returnTo} replace />
   if (authReady && hasSession && !recovery && type !== 'account' && !isCheckingAdmin &&
-    (type !== 'admin' || isDemo || currentCheck?.allowed)) {
+    (type !== 'admin' || isDemo || currentCheck?.allowed) && !ownerDenied) {
     return <Dashboard key={type + (user?.id || demoRole)} type={type} />
   }
   return <main className="container internal-page auth-page" id="main">
     {!authReady || isCheckingAdmin ? <Pending /> : recovery ? <RecoveryCard /> : !hasSession
-      ? <AuthCard type={type} returnTo={returnTo} /> : type === 'account' ? <CustomerAccount />
+      ? <AuthCard type={type} returnTo={returnTo} /> : ownerDenied
+        ? <div className="auth-card"><h1>{t('ownerPortal')}</h1>
+          <Notice error>{t('ownerDenied')}</Notice>
+          <div className="account-actions">
+            <Link className="button button-primary" to="/register">{t('goToRegisterPage')}</Link>
+            <SignOutButton />
+          </div>
+        </div>
+        : type === 'account' ? <CustomerAccount />
         : <div className="auth-card"><h1>{t('adminSignIn')}</h1>
           <Notice error>{t(currentCheck?.failed ? 'genericError' : 'adminDenied')}</Notice>
           <div className="account-actions">

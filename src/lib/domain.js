@@ -338,7 +338,75 @@ export function filterBusinesses(businesses, categories, options) {
   })
 }
 
+export function parseGoogleMapsUrl(rawUrl) {
+  const value = String(rawUrl || '').trim()
+  if (!value) return { valid: true, url: null, latitude: null, longitude: null }
+  let parsed
+  try {
+    parsed = new URL(value)
+  } catch {
+    return { valid: false, url: null, latitude: null, longitude: null }
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    return { valid: false, url: null, latitude: null, longitude: null }
+  }
+  const patterns = [
+    /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+    /[?&](?:q|query|ll)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+  ]
+  for (const pattern of patterns) {
+    const match = value.match(pattern)
+    if (match) {
+      const latitude = Number(match[1])
+      const longitude = Number(match[2])
+      if (latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180) {
+        return { valid: true, url: parsed.href, latitude, longitude }
+      }
+    }
+  }
+  return { valid: true, url: parsed.href, latitude: null, longitude: null }
+}
+
+export function validateOwnerRegistration(fields) {
+  const ownerName = String(fields.ownerName || '').trim()
+  const mobile = String(fields.mobile || '').trim()
+  const email = String(fields.email || '').trim()
+  const shopName = String(fields.shopName || '').trim()
+  const categoryId = String(fields.categoryId || '').trim()
+  const address = String(fields.address || '').trim()
+  const village = String(fields.village || '').trim()
+  const district = String(fields.district || '').trim()
+  const password = String(fields.password || '')
+  const confirmPassword = String(fields.confirmPassword || '')
+
+  if (!ownerName || !shopName || !categoryId || !address || !village || !district) {
+    return { valid: false, errorKey: 'requiredFieldsError' }
+  }
+  if (!/^\+?[0-9][0-9 ()-]{6,24}$/.test(mobile) || !/^\d{7,15}$/.test(mobile.replace(/\D/g, ''))) {
+    return { valid: false, errorKey: 'invalidPhone' }
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { valid: false, errorKey: 'invalidEmail' }
+  }
+  if (password.length < 8) {
+    return { valid: false, errorKey: 'passwordHint' }
+  }
+  if (password !== confirmPassword) {
+    return { valid: false, errorKey: 'passwordMismatch' }
+  }
+  const maps = parseGoogleMapsUrl(fields.googleMapsUrl)
+  if (!maps.valid) {
+    return { valid: false, errorKey: 'invalidMapsUrl' }
+  }
+  return { valid: true, errorKey: '', maps }
+}
+
 export function directionsUrl(business, origin) {
+  if (!origin && business.google_maps_url) {
+    const maps = parseGoogleMapsUrl(business.google_maps_url)
+    if (maps.valid && maps.url) return maps.url
+  }
   const endpoint = new URL('https://www.openstreetmap.org/directions')
   // OpenStreetMap accepts a textual "to" site and a route when both ends are known.
   if (hasPoint(business)) {
@@ -351,7 +419,7 @@ export function directionsUrl(business, origin) {
     }
   } else {
     endpoint.searchParams.set('to', [...new Set([business.address, business.village, business.mandal,
-      'Alluri Sitharama Raju District', 'Andhra Pradesh, India'].filter(Boolean))].join(', '))
+      business.district || 'Alluri Sitharama Raju District', 'Andhra Pradesh, India'].filter(Boolean))].join(', '))
   }
   return endpoint.href
 }

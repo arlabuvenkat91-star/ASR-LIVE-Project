@@ -22,6 +22,8 @@ export function initialDemo() {
     categories: baseCategories,
     businesses: records.map(({ category, asset, age, status, ...record }, index) => ({
       ...record,
+      district: 'Alluri Sitharama Raju',
+      google_maps_url: null,
       owner_id: index < 3 ? 'demo-owner' : 'demo-example-owner',
       category_id: category,
       demo: true,
@@ -33,6 +35,13 @@ export function initialDemo() {
       photos: [{ id: record.id + '-photo', image_url: image(asset), position: 0 }],
       menu: record.menu || [],
     })),
+    profiles: [
+      { id: 'demo-owner', display_name: 'Demo Shop Owner', mobile: '+91 98765 00001', role: 'SHOP_OWNER', account_status: 'APPROVED', rejection_reason: null, created_at: ago(7000) },
+      { id: 'demo-example-owner', display_name: 'Sample Vendor', mobile: '+91 98765 00002', role: 'SHOP_OWNER', account_status: 'APPROVED', rejection_reason: null, created_at: ago(7200) },
+    ],
+    registrationRequests: [],
+    statusHistory: [],
+    notifications: [],
     reports: [],
     enquiries: [],
     reviews: [],

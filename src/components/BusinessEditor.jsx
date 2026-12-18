@@ -2,14 +2,15 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ImagePlus, MapPin, Plus, Trash2 } from 'lucide-react'
 import { useLanguage } from '../lib/language'
 import { isValidPhoto } from '../lib/api'
-import { createHours, dayKeys, localValue, SAMPLE_PHONE } from '../lib/domain'
+import { createHours, dayKeys, localValue, parseGoogleMapsUrl, SAMPLE_PHONE } from '../lib/domain'
 import { Modal, Notice, Pending } from './Shell'
 import { ListingImage } from './ListingCard'
 
 const LeafletMap = lazy(() => import('./LeafletMap'))
 const blankDraft = {
   name: '', name_te: '', category_id: '', description: '', description_te: '',
-  address: '', address_te: '', village: '', village_te: '', mandal: '', mandal_te: '', phone: '',
+  address: '', address_te: '', village: '', village_te: '', mandal: '', mandal_te: '',
+  district: 'Alluri Sitharama Raju', google_maps_url: '', phone: '',
   latitude: '', longitude: '', dine_in: false, takeaway: false,
 }
 const imageTypes = 'image/jpeg,image/png,image/webp'
@@ -170,6 +171,8 @@ export default function BusinessEditor({ business, categories, initialVillage, o
     const hasLatitude = draft.latitude !== ''
     const hasLongitude = draft.longitude !== ''
     if (hasLatitude !== hasLongitude) { setError('invalidCoordinates'); return }
+    const mapsCheck = parseGoogleMapsUrl(draft.google_maps_url)
+    if (!mapsCheck.valid) { setError('invalidMapsUrl'); return }
     if (!isDemo && (!/^\+?[0-9][0-9 ()-]{6,24}$/.test(draft.phone.trim()) || !/^\d{7,15}$/.test(draft.phone.replace(/\D/g, '')))) {
       setError('invalidPhone')
       return
@@ -185,9 +188,11 @@ export default function BusinessEditor({ business, categories, initialVillage, o
     const fields = {
       ...draft,
       name: draft.name.trim(), address: draft.address.trim(), mandal: draft.mandal.trim(), village: draft.village.trim(),
+      district: draft.district.trim() || 'Alluri Sitharama Raju',
+      google_maps_url: mapsCheck.url,
       phone: isDemo ? '' : draft.phone.trim(),
-      latitude: hasLatitude ? Number(draft.latitude) : null,
-      longitude: hasLongitude ? Number(draft.longitude) : null,
+      latitude: hasLatitude ? Number(draft.latitude) : mapsCheck.latitude,
+      longitude: hasLongitude ? Number(draft.longitude) : mapsCheck.longitude,
     }
     const schedule = hours.map((entry) => ({
       day: entry.day, mode: entry.mode, opens_at: entry.mode === 'hours' ? entry.opens_at : null,
@@ -233,6 +238,8 @@ export default function BusinessEditor({ business, categories, initialVillage, o
         {field('mandal_te', 'mandalTe', { maxLength: 120, lang: 'te' })}
         {field('village', 'village', { required: true, maxLength: 100 })}
         {field('village_te', 'villageTe', { maxLength: 120, lang: 'te' })}
+        {field('district', 'districtLabel', { maxLength: 100 })}
+        {field('google_maps_url', 'googleMapsUrlLabel', { type: 'url', maxLength: 500 })}
         {longField('description', 'description', 2000)}
         {longField('description_te', 'descriptionTe', 2400)}
         {field('latitude', 'latitude', { type: 'number', step: 'any', min: -90, max: 90 })}

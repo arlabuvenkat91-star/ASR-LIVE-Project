@@ -233,7 +233,7 @@ function Hero({ query, onSearch, onVoiceIntent, useNearby, areas, area, onFinder
             <Link className="button button-cyan" to={ownerLink(false)}>
               <Store size={15} /><span>{t('manageMyShop')}</span><ChevronRight size={15} aria-hidden="true" />
             </Link>
-            <Link className="button button-outline" to={ownerLink(true)}>
+            <Link className="button button-outline" to="/register">
               <Plus size={15} /><span>{t('addYourShop')}</span>
             </Link>
           </div>
@@ -509,7 +509,7 @@ export default function Home() {
       {filteredLanding && <section className="owner-cta">
         <div className="owner-cta-icon"><Store size={29} strokeWidth={1.55} /></div>
         <div><h2>{t('ownLocal')}</h2><p>{t('ownerCta')}</p></div>
-        <Link to="/owner" className="button button-cta"><Plus size={17} />{t('listBusiness')}<span className="cta-chevron" aria-hidden="true"><ChevronRight size={15} /></span></Link>
+        <Link to="/register" className="button button-cta"><Plus size={17} />{t('listBusiness')}<span className="cta-chevron" aria-hidden="true"><ChevronRight size={15} /></span></Link>
       </section>}
     </div>
   </main>

@@ -16,6 +16,7 @@ import Home from './pages/Home'
 import './styles.css'
 
 const Portal = lazy(() => import('./pages/Portal'))
+const Register = lazy(() => import('./pages/Register'))
 
 function NavigationScroll() {
   const { pathname, hash, key } = useLocation()
@@ -49,6 +50,8 @@ function App() {
               <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/business/:id" element={<Business />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/owner/register" element={<Register />} />
                 <Route path="/owner" element={<Portal key="owner" type="owner" />} />
                 <Route path="/admin" element={<Portal key="admin" type="admin" />} />
                 <Route path="/account" element={<Portal key="account" type="account" />} />

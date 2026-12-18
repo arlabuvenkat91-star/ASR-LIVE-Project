@@ -172,7 +172,7 @@ export function ListingCard({ business, eager }) {
       </div>
       <h3><Link to={'/business/' + business.id}>{name}</Link></h3>
       <div className="card-info">
-        <div><MapPin size={16} /><span>{[address, village, mandal !== village && mandal].filter(Boolean).join(', ')}</span></div>
+        <div><MapPin size={16} /><span>{[address, village, mandal !== village && mandal, business.district && business.district !== mandal && business.district].filter(Boolean).join(', ')}</span></div>
         <div><Clock3 size={16} /><span>{t('hoursToday')} · {hoursLabel(today, language, t)}</span></div>
         <div><Phone size={15} /><span>{business.demo ? SAMPLE_PHONE : business.phone || t('phoneUnavailable')}</span></div>
       </div>

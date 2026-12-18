@@ -1,56 +1,155 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Activity, BadgeCheck, Check, ClipboardList, Copy, Grid2X2, Mail, Plus, Share2, ShieldCheck, Store } from 'lucide-react'
+import {
+  Activity, BadgeCheck, Bell, Check, CheckCircle2, ClipboardList, Clock3, Copy,
+  Grid2X2, Mail, MapPin, Phone, Plus, Share2, ShieldCheck, Store, UserRound, X,
+} from 'lucide-react'
 import { useDirectory } from '../lib/directory'
 import { useLanguage } from '../lib/language'
 import { managedBusinesses, onlineApi, supabase } from '../lib/api'
 import { demoManagement } from '../lib/demoOwner'
-import { availability, baseCategories, categoryPalette, directoryAreas, fullTimestamp, localValue, matchesArea, statuses, statusLabels } from '../lib/domain'
+import {
+  availability, baseCategories, categoryPalette, createHours, directoryAreas,
+  fullTimestamp, indiaWeekday, localValue, matchesArea, statuses, statusLabels,
+} from '../lib/domain'
 import { categoryIcons } from '../components/icons'
 import { DemoNotice, Empty, Modal, Notice, Pending, SignOutButton } from '../components/Shell'
 import { ListingImage, StatusPill, UpdatedTime } from '../components/ListingCard'
 import BusinessEditor from '../components/BusinessEditor'
 
 const adminTabs = [
+  { id: 'requests', label: 'registrationRequestsTitle', icon: UserRound },
   { id: 'businesses', label: 'manageListings', icon: Store },
   { id: 'categories', label: 'manageCategories', icon: Grid2X2 },
   { id: 'reports', label: 'manageReports', icon: ClipboardList },
   { id: 'monitor', label: 'statusMonitor', icon: Activity },
 ]
+
 const ownerTabs = [
   { id: 'businesses', label: 'myBusinesses', icon: Store },
+  { id: 'history', label: 'shopStatusHistoryTitle', icon: Activity },
   { id: 'enquiries', label: 'enquiries', icon: Mail },
 ]
+
 const emptyRows = []
 
-const oneTapStatuses = [
-  { code: 'open', label: 'markShopOpen', tone: 'tap-open' },
-  { code: 'closed', label: 'markShopClosed', tone: 'tap-closed' },
+const secondaryStatuses = [
   { code: 'temporary', label: 'filterTemporary', tone: 'tap-temp' },
   { code: 'break', label: 'filterBreak', tone: 'tap-break' },
 ]
+
+function RequestStatusBadge({ status }) {
+  const { t } = useLanguage()
+  const normalized = String(status || 'pending').toLowerCase()
+  const key = normalized === 'approved' ? 'statusApprovedLabel'
+    : normalized === 'rejected' ? 'statusRejectedLabel' : 'statusPendingLabel'
+  return <span className={'status-pill status-' + normalized}>
+    <span className="status-dot" aria-hidden="true" />
+    {t(key)}
+  </span>
+}
+
+function NotificationsPanel({ notifications, busy, onMarkRead }) {
+  const { t, language } = useLanguage()
+  const unread = notifications.filter((item) => !item.read).length
+  if (!notifications.length) return null
+  return <section className="notifications-panel" aria-label={t('notificationsTitle')}>
+    <div className="panel-heading">
+      <h2><Bell size={18} />{t('notificationsTitle')} {unread > 0 && <span className="nav-badge">{unread}</span>}</h2>
+    </div>
+    <div className="notifications-list">
+      {notifications.slice(0, 6).map((item) => (
+        <div key={item.id} className={'notification-item' + (item.read ? ' is-read' : ' is-unread')}>
+          <div>
+            <strong>{item.title}</strong>
+            <p>{item.message}</p>
+            <small className="muted">{fullTimestamp(item.created_at, language)}</small>
+          </div>
+          {!item.read && (
+            <button type="button" className="button button-outline" disabled={busy} onClick={() => onMarkRead(item.id)}>
+              {t('markRead')}
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  </section>
+}
+
+function OwnerShopHoursForm({ business, busy, onSaveHours }) {
+  const { t } = useLanguage()
+  const { now } = useDirectory()
+  const currentDay = business.hours?.find((entry) => entry.day === indiaWeekday(now))
+    || business.hours?.find((entry) => entry.mode === 'hours')
+  const [opensAt, setOpensAt] = useState((currentDay?.opens_at || '09:00').slice(0, 5))
+  const [closesAt, setClosesAt] = useState((currentDay?.closes_at || '20:00').slice(0, 5))
+  const [timeError, setTimeError] = useState('')
+
+  async function submitHours(event) {
+    event.preventDefault()
+    setTimeError('')
+    if (opensAt === closesAt) {
+      setTimeError('sameHoursError')
+      return
+    }
+    await onSaveHours(business, opensAt, closesAt)
+  }
+
+  return <form className="owner-hours-inline" onSubmit={submitHours}>
+    <div className="owner-hours-fields">
+      <label>{t('openingTimeLabel')}
+        <input type="time" value={opensAt} required onChange={(e) => setOpensAt(e.target.value)} />
+      </label>
+      <label>{t('closingTimeLabel')}
+        <input type="time" value={closesAt} required onChange={(e) => setClosesAt(e.target.value)} />
+      </label>
+      <button type="submit" className="button button-outline" disabled={busy}>
+        <Clock3 size={15} />{t('saveOpeningHours')}
+      </button>
+    </div>
+    {timeError && <Notice error>{t(timeError)}</Notice>}
+  </form>
+}
 
 function OwnerStatus({ business, busy, onSave }) {
   const { t } = useLanguage()
   const previous = business.status?.code
   const [chosen, setChosen] = useState(statuses.includes(previous) ? previous : 'open')
   return <div className="owner-status-controls">
-    <div className="owner-one-tap-wrap">
-      <span className="owner-one-tap-title">{t('oneTapTitle')}</span>
-      <div className="owner-quick-status">
-        {oneTapStatuses.map(({ code, label, tone }) => (
-          <button
-            key={code}
-            className={'button one-tap-btn ' + tone + (previous === code ? ' is-current' : '')}
-            type="button"
-            disabled={busy}
-            onClick={() => { setChosen(code); void onSave(code) }}
-          >
-            <span className="tap-dot" aria-hidden="true" />
-            <span>{t(label)}</span>
-          </button>
-        ))}
-      </div>
+    <span className="owner-one-tap-title">{t('availabilityManagementTitle')}</span>
+    <div className="owner-big-status-grid">
+      <button
+        type="button"
+        disabled={busy}
+        className={'button big-status-btn big-open' + (previous === 'open' ? ' is-current' : '')}
+        onClick={() => { setChosen('open'); void onSave('open') }}
+      >
+        <span className="big-status-dot" aria-hidden="true" />
+        <span>{t('btnShopOpen')}</span>
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        className={'button big-status-btn big-closed' + (previous === 'closed' ? ' is-current' : '')}
+        onClick={() => { setChosen('closed'); void onSave('closed') }}
+      >
+        <span className="big-status-dot" aria-hidden="true" />
+        <span>{t('btnShopClosed')}</span>
+      </button>
+    </div>
+    <div className="owner-quick-status">
+      {secondaryStatuses.map(({ code, label, tone }) => (
+        <button
+          key={code}
+          className={'button one-tap-btn ' + tone + (previous === code ? ' is-current' : '')}
+          type="button"
+          disabled={busy}
+          onClick={() => { setChosen(code); void onSave(code) }}
+        >
+          <span className="tap-dot" aria-hidden="true" />
+          <span>{t(label)}</span>
+        </button>
+      ))}
     </div>
     <form className="owner-status-editor" onSubmit={(event) => { event.preventDefault(); void onSave(chosen) }}>
       <label>{t('selectedStatus')}<select aria-label={t('selectedStatus')} value={chosen} onChange={(event) => setChosen(event.target.value)}>
@@ -61,7 +160,7 @@ function OwnerStatus({ business, busy, onSave }) {
   </div>
 }
 
-function DashboardListing({ business, administrator, busy, onEdit, onRemove, moderate, onStatus }) {
+function DashboardListing({ business, administrator, busy, onEdit, onRemove, moderate, onStatus, onSaveHours }) {
   const { t, language } = useLanguage()
   const { categoryMap, now, trustworthy } = useDirectory()
   const [copied, setCopied] = useState(false)
@@ -83,17 +182,20 @@ function DashboardListing({ business, administrator, busy, onEdit, onRemove, mod
       <div className="dashboard-thumb"><ListingImage photo={business.photos[0]} category={category} name="" /></div>
       <div className="dashboard-listing-name">
         <h3>{shopName}</h3>
-        <p>{[localValue(category, 'name', language), localValue(business, 'village', language)].filter(Boolean).join(' · ')}</p>
-        <div className="dashboard-tags"><span className={'quiet-badge moderation-' + business.moderation}>{t(business.moderation)}</span>
+        <p>{[localValue(category, 'name', language), localValue(business, 'village', language), business.district].filter(Boolean).join(' · ')}</p>
+        <div className="dashboard-tags">
+          <RequestStatusBadge status={business.moderation} />
           {business.demo ? <span className="demo-chip">{t('demo')}</span> : business.verified_at &&
-            <span className="verification verified"><BadgeCheck size={16} />{t('verified')}</span>}</div>
+            <span className="verification verified"><BadgeCheck size={16} />{t('verified')}</span>}
+        </div>
       </div>
       <button className="button button-outline" type="button" disabled={busy} onClick={onEdit}>{t('editBusiness')}</button>
     </div>
     {administrator ? <>
       <div className="admin-verify-details">
-        {business.phone && <span>{business.phone}</span>}
-        {(business.address || business.village) && <span>{[localValue(business, 'address', language), localValue(business, 'village', language), localValue(business, 'mandal', language)].filter(Boolean).join(', ')}</span>}
+        {business.phone && <span><Phone size={13} /> {business.phone}</span>}
+        {(business.address || business.village) && <span>{[localValue(business, 'address', language), localValue(business, 'village', language), localValue(business, 'mandal', language), business.district].filter(Boolean).join(', ')}</span>}
+        {business.google_maps_url && <a className="text-button" href={business.google_maps_url} target="_blank" rel="noopener noreferrer"><MapPin size={13} />{t('openMapsLink')}</a>}
       </div>
       <div className="admin-photo-review">
         <span className="admin-review-label">{t('submittedPhotosCount')} ({business.photos.length})</span>
@@ -122,9 +224,20 @@ function DashboardListing({ business, administrator, busy, onEdit, onRemove, mod
       </div>
     </> : business.moderation === 'pending' ? <Notice>{t('pendingAdminNotice')}</Notice>
       : business.moderation === 'rejected' ? <Notice error>{t('rejectedAdminNotice')}</Notice> : <>
-      <div className="owner-report-row"><div><StatusPill code={publicStatus} demo={business.demo} />
-        <UpdatedTime business={business} /></div><OwnerStatus key={business.status?.reported_at || business.id}
-        business={business} busy={busy} onSave={onStatus} /></div>
+      <div className="admin-verify-details">
+        {business.phone && <span><Phone size={13} /> {business.phone}</span>}
+        <span><MapPin size={13} /> {[localValue(business, 'address', language), localValue(business, 'village', language), business.district].filter(Boolean).join(', ')}</span>
+        {business.google_maps_url && <a className="text-button" href={business.google_maps_url} target="_blank" rel="noopener noreferrer">{t('openMapsLink')}</a>}
+      </div>
+      <OwnerShopHoursForm key={business.id + '-' + (business.updated_at || '')} business={business} busy={busy} onSaveHours={onSaveHours} />
+      <div className="owner-report-row">
+        <div className="owner-current-readout">
+          <span className="owner-one-tap-title">{t('todaysBusinessStatus')}</span>
+          <StatusPill code={publicStatus} demo={business.demo} />
+          <small className="muted">{t('lastUpdatedTimeLabel')}: <UpdatedTime business={business} exact /></small>
+        </div>
+        <OwnerStatus key={business.status?.reported_at || business.id} business={business} busy={busy} onSave={onStatus} />
+      </div>
       <div className="owner-share-row">
         <a className="button button-outline" href={whatsappUrl} target="_blank" rel="noopener noreferrer">
           <Share2 size={15} />{t('shareWhatsApp')}
@@ -136,6 +249,96 @@ function DashboardListing({ business, administrator, busy, onEdit, onRemove, mod
       {!business.demo && <p className="muted status-note">{t('ownerStatusHint')}</p>}
     </>}
   </article>
+}
+
+function RegistrationRequestsPanel({ requests, businesses, categoryMap, busy, onView, onApprove, onReject }) {
+  const { t, language } = useLanguage()
+  const [statusFilter, setStatusFilter] = useState('all')
+  const visible = requests
+    .filter((req) => statusFilter === 'all' || String(req.status).toLowerCase() === statusFilter)
+    .sort((a, b) => {
+      if (a.status === 'pending' && b.status !== 'pending') return -1
+      if (b.status === 'pending' && a.status !== 'pending') return 1
+      return String(b.created_at || '').localeCompare(String(a.created_at || ''))
+    })
+
+  return <>
+    <div className="panel-heading dashboard-section-heading">
+      <h2>{t('registrationRequestsTitle')}</h2>
+      <div className="dashboard-filters">
+        <select aria-label={t('requestStatusCol')} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="all">{t('allStatuses')}</option>
+          <option value="pending">{t('statusPendingLabel')}</option>
+          <option value="approved">{t('statusApprovedLabel')}</option>
+          <option value="rejected">{t('statusRejectedLabel')}</option>
+        </select>
+      </div>
+    </div>
+    {visible.length ? <div className="monitor-scroll">
+      <table className="monitor-table requests-table">
+        <thead>
+          <tr>
+            <th scope="col">{t('ownerNameCol')}</th>
+            <th scope="col">{t('shopNameCol')}</th>
+            <th scope="col">{t('mobileCol')}</th>
+            <th scope="col">{t('categoryCol')}</th>
+            <th scope="col">{t('regDateCol')}</th>
+            <th scope="col">{t('requestStatusCol')}</th>
+            <th scope="col">{t('actionsCol')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {visible.map((req) => {
+            const category = categoryMap.get(req.category_id)
+            const matchedShop = businesses.find((b) => b.id === req.shop_id)
+            return <tr key={req.id}>
+              <td>
+                <strong>{req.owner_name}</strong>
+                {req.email && <div className="muted" style={{ fontSize: '.78rem' }}>{req.email}</div>}
+              </td>
+              <td>
+                <strong>{req.shop_name}</strong>
+                <div className="muted" style={{ fontSize: '.78rem' }}>{req.village}{req.district ? ` · ${req.district}` : ''}</div>
+              </td>
+              <td>{req.mobile}</td>
+              <td>{localValue(category, 'name', language) || req.category_id || t('other')}</td>
+              <td>{fullTimestamp(req.created_at, language)}</td>
+              <td><RequestStatusBadge status={req.status} /></td>
+              <td>
+                <div className="request-row-actions">
+                  <button type="button" className="button button-outline" disabled={busy}
+                    onClick={() => onView({ req, shop: matchedShop })}>{t('viewDetails')}</button>
+                  {req.status !== 'approved' && <button type="button" className="button button-primary" disabled={busy}
+                    onClick={() => onApprove(req.id)}>{t('approveAction')}</button>}
+                  {req.status !== 'rejected' && <button type="button" className="button button-danger" disabled={busy}
+                    onClick={() => onReject(req)}>{t('rejectAction')}</button>}
+                </div>
+              </td>
+            </tr>
+          })}
+        </tbody>
+      </table>
+    </div> : <Empty title={t('nonePending')} icon={UserRound} />}
+  </>
+}
+
+function StatusHistoryList({ history, businesses }) {
+  const { t, language } = useLanguage()
+  const names = new Map(businesses.map((item) => [item.id, localValue(item, 'name', language)]))
+  return <>
+    <div className="panel-heading dashboard-section-heading"><h2>{t('shopStatusHistoryTitle')}</h2></div>
+    {history.length ? <div className="history-list">
+      {history.map((entry) => (
+        <div key={entry.id} className="history-row">
+          <div>
+            <strong>{names.get(entry.shop_id) || t('businessName')}</strong>
+            <p className="muted">{fullTimestamp(entry.changed_at, language)}</p>
+          </div>
+          <StatusPill code={entry.status} />
+        </div>
+      ))}
+    </div> : <Empty title={t('nonePending')} icon={Activity} />}
+  </>
 }
 
 function CategoryEditor({ category, onClose, onSubmit, busy, fault }) {
@@ -228,7 +431,7 @@ function StatusMonitor({ businesses }) {
           const record = business.status
           return <tr key={business.id}>
             <th scope="row">{localValue(business, 'name', language)} {business.demo && <span className="demo-chip">{t('demo')}</span>}</th>
-            <td>{t(business.moderation)}</td>
+            <td><RequestStatusBadge status={business.moderation} /></td>
             <td><StatusPill code={record?.code || 'unconfirmed'} demo={business.demo} /></td>
             <td>{business.moderation === 'approved' ? <StatusPill code={availability(business, now, trustworthy)} demo={business.demo} /> : '—'}</td>
             <td>{fullTimestamp(record?.reported_at, language) || t('noUpdate')}</td>
@@ -242,17 +445,33 @@ function StatusMonitor({ businesses }) {
 export default function Dashboard({ type }) {
   const administrator = type === 'admin'
   const { t, locale, language } = useLanguage()
-  const { isDemo, demoData, updateDemo, user, categories, refreshDirectory, businesses: catalogBusinesses } = useDirectory()
+  const {
+    isDemo, demoData, updateDemo, user, profile, refreshProfile, categories, categoryMap,
+    refreshDirectory, businesses: catalogBusinesses,
+  } = useDirectory()
   const { search } = useLocation()
   const params = new URLSearchParams(search)
   const initialVillageParam = params.get('village') || ''
-  const [tab, setTab] = useState('businesses')
+  const [tab, setTab] = useState(administrator ? 'requests' : 'businesses')
   const [filter, setFilter] = useState('all')
   const [villageFilter, setVillageFilter] = useState(initialVillageParam)
-  const [onlineRows, setOnlineRows] = useState({ businesses: emptyRows, messages: emptyRows, loading: !isDemo, error: false })
+  const [onlineRows, setOnlineRows] = useState({
+    businesses: emptyRows,
+    messages: emptyRows,
+    requests: emptyRows,
+    profiles: emptyRows,
+    notifications: emptyRows,
+    statusHistory: emptyRows,
+    loading: !isDemo,
+    error: false,
+  })
   const [editor, setEditor] = useState(!administrator && params.get('add') === '1' ? 'new' : null)
   const [categoryEditor, setCategoryEditor] = useState(null)
   const [removing, setRemoving] = useState(null)
+  const [detailRequest, setDetailRequest] = useState(null)
+  const [rejectModal, setRejectModal] = useState(null)
+  const [rejectReason, setRejectReason] = useState('')
+  const [rejectError, setRejectError] = useState('')
   const [busy, setBusy] = useState(false)
   const [fault, setFault] = useState(false)
   const [message, setMessage] = useState('')
@@ -261,14 +480,23 @@ export default function Dashboard({ type }) {
   const api = useMemo(() => isDemo ? demoManagement(updateDemo) : onlineApi, [isDemo, updateDemo])
 
   const reload = useCallback(async () => {
-    if (isDemo) return
+    if (isDemo || !user) return
     const sequence = ++loadSequence.current
     try {
-      const [businesses, messages] = await Promise.all([
+      const [businesses, messages, requests, profiles, notifications] = await Promise.all([
         managedBusinesses(user.id, administrator),
         administrator ? onlineApi.loadReports() : onlineApi.loadEnquiries(),
+        onlineApi.loadRegistrationRequests().catch(() => emptyRows),
+        administrator ? onlineApi.loadProfiles().catch(() => emptyRows) : Promise.resolve(emptyRows),
+        onlineApi.loadNotifications(administrator, user.id).catch(() => emptyRows),
       ])
-      if (sequence === loadSequence.current) setOnlineRows({ businesses, messages, loading: false, error: false })
+      const shopIds = businesses.map((item) => item.id)
+      const statusHistory = !administrator && shopIds.length > 0
+        ? await onlineApi.loadStatusHistory(shopIds).catch(() => emptyRows)
+        : emptyRows
+      if (sequence === loadSequence.current) {
+        setOnlineRows({ businesses, messages, requests, profiles, notifications, statusHistory, loading: false, error: false })
+      }
     } catch {
       if (sequence === loadSequence.current) setOnlineRows((rows) => ({ ...rows, loading: false, error: true }))
     }
@@ -280,17 +508,17 @@ export default function Dashboard({ type }) {
     const channel = supabase.channel('paderu-management-' + type)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'directory_changes' }, () => {
         clearTimeout(timer)
-        timer = setTimeout(reload, 300)
+        timer = setTimeout(() => { void reload(); void refreshProfile() }, 300)
       }).subscribe()
     void reload()
-    const poll = setInterval(reload, 30000)
+    const poll = setInterval(() => { void reload(); void refreshProfile() }, 30000)
     return () => {
       ++loadSequence.current
       clearTimeout(timer)
       clearInterval(poll)
       void supabase.removeChannel(channel)
     }
-  }, [isDemo, type, reload])
+  }, [isDemo, type, reload, refreshProfile])
 
   async function run(task, success = 'savedMessage') {
     if (active.current) return false
@@ -300,8 +528,8 @@ export default function Dashboard({ type }) {
     setMessage('')
     try {
       await task()
-      if (!isDemo) await Promise.all([reload(), refreshDirectory()])
-      setMessage(success)
+      if (!isDemo) await Promise.all([reload(), refreshDirectory(), refreshProfile()])
+      if (success) setMessage(success)
       return true
     } catch {
       setFault(true)
@@ -317,23 +545,59 @@ export default function Dashboard({ type }) {
     setEditor(selected)
   }
 
-  const businesses = isDemo ? demoData.businesses.filter((item) => administrator || item.owner_id === 'demo-owner') : onlineRows.businesses
+  const businesses = isDemo
+    ? demoData.businesses.filter((item) => administrator || item.owner_id === 'demo-owner')
+    : onlineRows.businesses
   const messages = isDemo ? (administrator ? demoData.reports : demoData.enquiries) : onlineRows.messages
+  const requests = isDemo
+    ? (demoData.registrationRequests || []).filter((item) => administrator || item.user_id === 'demo-owner')
+    : onlineRows.requests
+  const allProfiles = isDemo ? (demoData.profiles || []) : onlineRows.profiles
+  const notifications = isDemo
+    ? (demoData.notifications || []).filter((item) => administrator ? item.recipient_role === 'ADMIN' : item.recipient_id === 'demo-owner')
+    : onlineRows.notifications
+  const statusHistory = isDemo
+    ? (demoData.statusHistory || []).filter((entry) => businesses.some((b) => b.id === entry.shop_id))
+    : onlineRows.statusHistory
+
   const ownIds = new Set(businesses.map((item) => item.id))
   const inbox = administrator ? messages : messages.filter((item) => ownIds.has(item.business_id))
   const selectedBusiness = businesses.find((item) => item.id === editor)
   const tabs = administrator ? adminTabs : ownerTabs
   const number = new Intl.NumberFormat(locale)
+
+  const pendingReqCount = requests.filter((r) => r.status === 'pending').length
+  const rejectedReqCount = requests.filter((r) => r.status === 'rejected').length
+  const ownerProfiles = allProfiles.filter((p) => p.role === 'SHOP_OWNER')
+  const totalShopOwnersCount = Math.max(ownerProfiles.length, new Set(requests.map((r) => r.user_id)).size)
+  const approvedOwnersCount = Math.max(
+    ownerProfiles.filter((p) => p.account_status === 'APPROVED').length,
+    requests.filter((r) => r.status === 'approved').length,
+  )
+  const activeShopsCount = businesses.filter((b) => b.moderation === 'approved').length
+
+  const ownerProfile = isDemo
+    ? (demoData.profiles || []).find((p) => p.id === 'demo-owner')
+    : profile
+  const latestRequest = requests[0] || null
+  const approvedOwnerShops = businesses.filter((b) => b.moderation === 'approved')
+  const ownerAccountStatus = ownerProfile?.account_status
+    || (approvedOwnerShops.length > 0 ? 'APPROVED' : latestRequest?.status === 'rejected' ? 'REJECTED' : 'PENDING')
+  const ownerBlocked = !administrator && !onlineRows.loading && (ownerAccountStatus !== 'APPROVED' || approvedOwnerShops.length === 0)
+
   const stats = administrator ? [
-    ['totalRegistered', businesses.length, Store],
-    ['pending', businesses.filter((business) => business.moderation === 'pending').length, ClipboardList],
-    ['manageReports', inbox.filter((item) => item.status === 'open').length, Activity],
+    ['totalShopOwners', totalShopOwnersCount, UserRound],
+    ['pendingRequests', pendingReqCount, Clock3],
+    ['approvedOwners', approvedOwnersCount, ShieldCheck],
+    ['rejectedRequests', rejectedReqCount, X],
+    ['activeShops', activeShopsCount, Store],
   ] : [
     ['myBusinesses', businesses.length, Store],
-    ['approved', businesses.filter((business) => business.moderation === 'approved').length, BadgeCheck],
+    ['approved', approvedOwnerShops.length, BadgeCheck],
     ['enquiries', inbox.filter((item) => item.status === 'new').length, Mail],
   ]
-  const pendingCount = businesses.filter((business) => business.moderation === 'pending').length
+
+  const pendingCount = pendingReqCount || businesses.filter((business) => business.moderation === 'pending').length
   const areaOptions = useMemo(() => directoryAreas(isDemo ? demoData.businesses : [...businesses, ...catalogBusinesses]), [isDemo, demoData, businesses, catalogBusinesses])
   const selectedVillage = areaOptions.find((entry) => entry.id === villageFilter) || null
   const listings = businesses
@@ -357,67 +621,204 @@ export default function Dashboard({ type }) {
     })
   }
 
+  async function handleApproveRequest(requestId) {
+    const ok = await run(() => api.reviewRegistrationRequest(requestId, 'approved', ''), 'approvalNotificationSuccess')
+    if (ok) setDetailRequest(null)
+  }
+
+  async function handleRejectSubmit(event) {
+    event.preventDefault()
+    if (!rejectReason.trim()) {
+      setRejectError('rejectionReasonRequired')
+      return
+    }
+    setRejectError('')
+    const targetId = rejectModal.id
+    const ok = await run(() => api.reviewRegistrationRequest(targetId, 'rejected', rejectReason.trim()), 'rejectionNotificationSuccess')
+    if (ok) {
+      setRejectModal(null)
+      setRejectReason('')
+      setDetailRequest(null)
+    }
+  }
+
+  async function handleSaveHours(business, opensAt, closesAt) {
+    const nextHours = createHours(opensAt, closesAt, 'hours').map((fallback) => {
+      const existing = business.hours?.find((entry) => entry.day === fallback.day)
+      if (existing?.mode === 'holiday') return existing
+      return fallback
+    })
+    const payload = {
+      name: business.name,
+      name_te: business.name_te || '',
+      category_id: business.category_id,
+      description: business.description || '',
+      description_te: business.description_te || '',
+      address: business.address,
+      address_te: business.address_te || '',
+      mandal: business.mandal,
+      mandal_te: business.mandal_te || '',
+      village: business.village,
+      village_te: business.village_te || '',
+      district: business.district || 'Alluri Sitharama Raju',
+      google_maps_url: business.google_maps_url || '',
+      phone: business.phone || '',
+      latitude: business.latitude ?? null,
+      longitude: business.longitude ?? null,
+      dine_in: Boolean(business.dine_in),
+      takeaway: Boolean(business.takeaway),
+    }
+    await run(() => api.saveBusiness(business.id, payload, nextHours), 'savedMessage')
+  }
+
   return <main className="container internal-page dashboard" id="main">
     <Link className="text-button crumb" to="/">{t('backDirectory')}</Link>
     <div className="dashboard-hero">
-      <div className="dashboard-hero-main"><span className="auth-icon">{administrator ? <ShieldCheck size={29} /> : <Store size={29} />}</span>
-        <div><h1>{t(administrator ? 'adminPortal' : 'ownerPortal')}</h1><p>{t(administrator ? 'adminIntro' : 'ownerIntro')}</p></div></div>
+      <div className="dashboard-hero-main">
+        <span className="auth-icon">{administrator ? <ShieldCheck size={29} /> : <Store size={29} />}</span>
+        <div>
+          <h1>{t(administrator ? 'adminPortal' : 'ownerPortal')}</h1>
+          <p>{t(administrator ? 'adminIntro' : 'ownerIntro')}</p>
+        </div>
+      </div>
       <SignOutButton />
     </div>
+
     {isDemo && <DemoNotice portal />}
-    {isDemo && administrator && <p className="muted demo-moderation-note">{t('demoModeration')}</p>}
+    {isDemo && administrator && <p className="muted demo-moderation-note">{t('demoModeration')} {t('demoCrossDeviceHint')}</p>}
+
     {administrator && pendingCount > 0 && <div className="admin-pending-alert">
-      <Notice><strong>{number.format(pendingCount)} {t('pendingApprovalsAlert')}</strong>
-        <button className="text-button" type="button" onClick={() => { setTab('businesses'); setFilter('pending') }}>
+      <Notice>
+        <strong>{number.format(pendingCount)} {t('pendingApprovalsAlert')}</strong>
+        <button className="text-button" type="button" onClick={() => { setTab(requests.length ? 'requests' : 'businesses'); setFilter('pending') }}>
           {t('reviewPendingNow')}
         </button>
       </Notice>
     </div>}
-    <div className="dashboard-stats">{stats.map(([label, count, Icon]) => <div key={label}><Icon size={22} /><strong>{number.format(count)}</strong><span>{t(label)}</span></div>)}</div>
-    <nav className="dashboard-nav" aria-label={t('dashboard')}>
-      {tabs.map(({ id, label, icon: Icon }) => <button type="button" className={id === tab ? 'dashboard-nav-active' : ''}
-        key={id} aria-current={id === tab ? 'page' : undefined} onClick={() => { setTab(id); setFault(false); setMessage('') }}>
-        <Icon size={18} />{t(label)}</button>)}
-    </nav>
+
+    {!ownerBlocked && (
+      <div className={'dashboard-stats' + (administrator ? ' admin-stats-5' : '')}>
+        {stats.map(([label, count, Icon]) => (
+          <div key={label}><Icon size={22} /><strong>{number.format(count)}</strong><span>{t(label)}</span></div>
+        ))}
+      </div>
+    )}
+
+    <NotificationsPanel
+      notifications={notifications}
+      busy={busy}
+      onMarkRead={(id) => run(() => api.markNotificationRead(id), '')}
+    />
+
     {onlineRows.error && <Notice error>{t('genericError')} <button className="text-button" type="button" onClick={reload}>{t('refresh')}</button></Notice>}
-    {fault && !editor && !categoryEditor && !removing && <Notice error>{t('genericError')}</Notice>}
+    {fault && !editor && !categoryEditor && !removing && !rejectModal && <Notice error>{t('genericError')}</Notice>}
     {message && <Notice>{t(message)}</Notice>}
-    {onlineRows.loading ? <Pending /> : <div className="dashboard-content">
-      {tab === 'businesses' && <>
-        <div className="panel-heading dashboard-section-heading">
-          <h2>{t(administrator ? 'manageListings' : 'myBusinesses')}</h2>
-          <div className="dashboard-filters">
-            <select aria-label={t('ownerVillageFilter')} value={villageFilter} onChange={(event) => setVillageFilter(event.target.value)}>
-              <option value="">{t('allAreas')}</option>
-              {areaOptions.map((entry) => <option key={entry.id} value={entry.id}>{localValue(entry, 'name', language)}</option>)}
-            </select>
-            {administrator ? <select aria-label={t('approvalStatus')} value={filter} onChange={(event) => setFilter(event.target.value)}>
-              <option value="all">{t('allStatuses')}</option>
-              {['pending', 'approved', 'rejected'].map((id) => <option key={id} value={id}>{t(id)}</option>)}
-            </select> : <button className="button button-primary" type="button" disabled={busy}
-              onClick={() => showEditor('new')}><Plus size={17} />{t('addBusiness')}</button>}
-          </div>
+
+    {onlineRows.loading ? <Pending /> : ownerBlocked ? (
+      <section className="dashboard-listing owner-gate-card">
+        <div className="owner-gate-head">
+          <RequestStatusBadge status={ownerAccountStatus} />
+          <h2>{t(ownerAccountStatus === 'REJECTED' ? 'accountRejectedTitle' : 'accountPendingTitle')}</h2>
         </div>
-        {listings.length ? <div className="dashboard-list">{listings.map((business) => <DashboardListing
-          key={business.id} business={business} administrator={administrator} busy={busy}
-          onEdit={() => showEditor(business.id)} onRemove={() => { setFault(false); setRemoving(business) }}
-          onStatus={(code) => run(() => api.setStatus(business.id, code), 'statusSaved')}
-          moderate={(action) => applyModeration(business.id, action)} />)}</div> : <Empty title={t('nonePending')} />}
-      </>}
-      {tab === 'categories' && <ManageCategories categories={categories} busy={busy}
-        onAdd={() => { setFault(false); setCategoryEditor({}) }}
-        onEdit={(item) => { setFault(false); setCategoryEditor(item) }}
-        onArchive={(item) => run(() => api.saveCategory({ ...item, active: !item.active }, false))} />}
-      {tab === 'monitor' && <StatusMonitor businesses={businesses} />}
-      {(tab === 'enquiries' || tab === 'reports') && <Inbox entries={inbox} reports={tab === 'reports'} businesses={businesses} busy={busy}
-        onUpdate={(id, status) => run(() => status ? api.setReportState(id, status) : api.markEnquiryRead(id))} />}
-    </div>}
+        {ownerAccountStatus === 'REJECTED' ? (
+          <Notice error>
+            <strong>{t('rejectedAdminNotice')}</strong>
+            {(ownerProfile?.rejection_reason || latestRequest?.rejection_reason) && (
+              <p>{t('rejectionReasonHeading')}: {ownerProfile?.rejection_reason || latestRequest?.rejection_reason}</p>
+            )}
+          </Notice>
+        ) : (
+          <Notice>
+            <strong>{t('registrationSubmittedMessage')}</strong>
+            <p>{t('pendingAdminNotice')}</p>
+          </Notice>
+        )}
+        {latestRequest && (
+          <div className="owner-profile-grid">
+            <div><span className="muted">{t('ownerNameCol')}</span><strong>{latestRequest.owner_name}</strong></div>
+            <div><span className="muted">{t('shopNameCol')}</span><strong>{latestRequest.shop_name}</strong></div>
+            <div><span className="muted">{t('mobileCol')}</span><strong>{latestRequest.mobile}</strong></div>
+            <div><span className="muted">{t('villageTownLabel')}</span><strong>{latestRequest.village}</strong></div>
+          </div>
+        )}
+      </section>
+    ) : <>
+      {!administrator && (
+        <section className="dashboard-listing owner-profile-card" aria-label={t('ownerProfileTitle')}>
+          <div className="panel-heading">
+            <h2><UserRound size={19} />{t('ownerProfileTitle')}</h2>
+            <RequestStatusBadge status={ownerAccountStatus} />
+          </div>
+          <div className="owner-profile-grid">
+            <div><span className="muted">{t('ownerFullName')}</span><strong>{ownerProfile?.display_name || user?.email || 'Demo Shop Owner'}</strong></div>
+            <div><span className="muted">{t('mobileNumber')}</span><strong>{ownerProfile?.mobile || businesses[0]?.phone || '—'}</strong></div>
+            <div><span className="muted">{t('email')}</span><strong>{user?.email || 'demo-owner@asrlive.local'}</strong></div>
+            <div><span className="muted">{t('activeShops')}</span><strong>{number.format(approvedOwnerShops.length)}</strong></div>
+          </div>
+        </section>
+      )}
+
+      <nav className="dashboard-nav" aria-label={t('dashboard')}>
+        {tabs.map(({ id, label, icon: Icon }) => <button type="button" className={id === tab ? 'dashboard-nav-active' : ''}
+          key={id} aria-current={id === tab ? 'page' : undefined} onClick={() => { setTab(id); setFault(false); setMessage('') }}>
+          <Icon size={18} />{t(label)}
+          {id === 'requests' && pendingReqCount > 0 && <span className="nav-badge">{pendingReqCount}</span>}
+        </button>)}
+      </nav>
+
+      <div className="dashboard-content">
+        {tab === 'requests' && administrator && (
+          <RegistrationRequestsPanel
+            requests={requests}
+            businesses={businesses}
+            categoryMap={categoryMap}
+            busy={busy}
+            onView={setDetailRequest}
+            onApprove={handleApproveRequest}
+            onReject={(req) => { setRejectError(''); setRejectReason(''); setRejectModal(req) }}
+          />
+        )}
+        {tab === 'businesses' && <>
+          <div className="panel-heading dashboard-section-heading">
+            <h2>{t(administrator ? 'manageListings' : 'shopDetailsTitle')}</h2>
+            <div className="dashboard-filters">
+              <select aria-label={t('ownerVillageFilter')} value={villageFilter} onChange={(event) => setVillageFilter(event.target.value)}>
+                <option value="">{t('allAreas')}</option>
+                {areaOptions.map((entry) => <option key={entry.id} value={entry.id}>{localValue(entry, 'name', language)}</option>)}
+              </select>
+              {administrator ? <select aria-label={t('approvalStatus')} value={filter} onChange={(event) => setFilter(event.target.value)}>
+                <option value="all">{t('allStatuses')}</option>
+                {['pending', 'approved', 'rejected'].map((id) => <option key={id} value={id}>{t(id)}</option>)}
+              </select> : <button className="button button-primary" type="button" disabled={busy}
+                onClick={() => showEditor('new')}><Plus size={17} />{t('addBusiness')}</button>}
+            </div>
+          </div>
+          {listings.length ? <div className="dashboard-list">{listings.map((business) => <DashboardListing
+            key={business.id} business={business} administrator={administrator} busy={busy}
+            onEdit={() => showEditor(business.id)} onRemove={() => { setFault(false); setRemoving(business) }}
+            onStatus={(code) => run(() => api.setStatus(business.id, code), 'statusUpdatedByOwnerSuccess')}
+            onSaveHours={handleSaveHours}
+            moderate={(action) => applyModeration(business.id, action)} />)}</div> : <Empty title={t('nonePending')} />}
+        </>}
+        {tab === 'history' && !administrator && <StatusHistoryList history={statusHistory} businesses={businesses} />}
+        {tab === 'categories' && <ManageCategories categories={categories} busy={busy}
+          onAdd={() => { setFault(false); setCategoryEditor({}) }}
+          onEdit={(item) => { setFault(false); setCategoryEditor(item) }}
+          onArchive={(item) => run(() => api.saveCategory({ ...item, active: !item.active }, false))} />}
+        {tab === 'monitor' && <StatusMonitor businesses={businesses} />}
+        {(tab === 'enquiries' || tab === 'reports') && <Inbox entries={inbox} reports={tab === 'reports'} businesses={businesses} busy={busy}
+          onUpdate={(id, status) => run(() => status ? api.setReportState(id, status) : api.markEnquiryRead(id))} />}
+      </div>
+    </>}
+
     {(editor === 'new' || selectedBusiness) && <BusinessEditor key={editor} business={selectedBusiness} categories={categories}
       initialVillage={selectedVillage} api={api} run={run} busy={busy} fault={fault} isDemo={isDemo} administrator={administrator}
       onClose={() => { setEditor(null); setFault(false) }} onSaved={(id, done = true) => setEditor(done ? null : id)} />}
+
     {categoryEditor && <CategoryEditor key={categoryEditor.id || 'new'} category={categoryEditor.id ? categoryEditor : null}
       onClose={() => { setCategoryEditor(null); setFault(false) }} busy={busy} fault={fault}
       onSubmit={async (fields, creating) => { if (await run(() => api.saveCategory(fields, creating))) setCategoryEditor(null) }} />}
+
     {removing && <Modal title={t('removeListing')} onClose={() => { if (!busy) setRemoving(null) }}>
       <p><strong>{removing.name}</strong></p><p className="muted">{t('removeListingHint')}</p>
       {fault && <Notice error>{t('genericError')}</Notice>}
@@ -426,6 +827,77 @@ export default function Dashboard({ type }) {
         <button className="button button-danger" type="button" disabled={busy} onClick={async () => {
           if (await run(() => api.removeBusiness(removing))) setRemoving(null)
         }}>{t(busy ? 'loading' : 'remove')}</button></div>
+    </Modal>}
+
+    {detailRequest && <Modal title={t('requestDetailsTitle')} onClose={() => { if (!busy) setDetailRequest(null) }} wide>
+      <div className="request-detail-grid">
+        <div><span className="muted">{t('ownerNameCol')}</span><strong>{detailRequest.req.owner_name}</strong></div>
+        <div><span className="muted">{t('mobileCol')}</span><strong>{detailRequest.req.mobile}</strong></div>
+        <div><span className="muted">{t('ownerEmailCol')}</span><strong>{detailRequest.req.email || '—'}</strong></div>
+        <div><span className="muted">{t('shopNameCol')}</span><strong>{detailRequest.req.shop_name}</strong></div>
+        <div><span className="muted">{t('categoryCol')}</span><strong>{localValue(categoryMap.get(detailRequest.req.category_id), 'name', language) || detailRequest.req.category_id}</strong></div>
+        <div><span className="muted">{t('requestStatusCol')}</span><RequestStatusBadge status={detailRequest.req.status} /></div>
+        <div className="form-span-full"><span className="muted">{t('shopAddressLabel')}</span>
+          <strong>{[detailRequest.req.shop_address, detailRequest.req.village, detailRequest.req.district].filter(Boolean).join(', ')}</strong>
+        </div>
+        {detailRequest.req.google_maps_url && (
+          <div className="form-span-full"><span className="muted">{t('fullLocationLabel')}</span>
+            <a className="text-button" href={detailRequest.req.google_maps_url} target="_blank" rel="noopener noreferrer">
+              <MapPin size={14} />{detailRequest.req.google_maps_url}
+            </a>
+          </div>
+        )}
+        <div><span className="muted">{t('regDateCol')}</span><strong>{fullTimestamp(detailRequest.req.created_at, language)}</strong></div>
+        {detailRequest.req.rejection_reason && (
+          <div className="form-span-full"><Notice error><strong>{t('rejectionReasonHeading')}:</strong> {detailRequest.req.rejection_reason}</Notice></div>
+        )}
+      </div>
+      {detailRequest.shop?.photos?.length > 0 && (
+        <div className="admin-photo-review">
+          <span className="admin-review-label">{t('submittedPhotosCount')} ({detailRequest.shop.photos.length})</span>
+          <div className="admin-photo-strip">
+            {detailRequest.shop.photos.map((photo) => (
+              <div key={photo.id} className="admin-photo-tile">
+                <ListingImage photo={photo} category={categoryMap.get(detailRequest.req.category_id)} name={detailRequest.req.shop_name} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="form-actions">
+        <button type="button" className="button button-outline" disabled={busy} onClick={() => setDetailRequest(null)}>{t('close')}</button>
+        {detailRequest.req.status !== 'rejected' && (
+          <button type="button" className="button button-danger" disabled={busy} onClick={() => {
+            setRejectError(''); setRejectReason(''); setRejectModal(detailRequest.req)
+          }}>{t('rejectAction')}</button>
+        )}
+        {detailRequest.req.status !== 'approved' && (
+          <button type="button" className="button button-primary" disabled={busy} onClick={() => handleApproveRequest(detailRequest.req.id)}>
+            <CheckCircle2 size={15} />{t('approveAction')}
+          </button>
+        )}
+      </div>
+    </Modal>}
+
+    {rejectModal && <Modal title={t('rejectAction')} onClose={() => { if (!busy) setRejectModal(null) }}>
+      <form className="form-stack" onSubmit={handleRejectSubmit}>
+        <p><strong>{rejectModal.owner_name}</strong> · {rejectModal.shop_name}</p>
+        <label>{t('rejectionReasonLabel')} *
+          <textarea
+            rows={3}
+            required
+            maxLength={500}
+            placeholder={t('rejectionReasonPlaceholder')}
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+          />
+        </label>
+        {(rejectError || fault) && <Notice error>{t(rejectError || 'genericError')}</Notice>}
+        <div className="form-actions">
+          <button type="button" className="button button-outline" disabled={busy} onClick={() => setRejectModal(null)}>{t('cancel')}</button>
+          <button type="submit" className="button button-danger" disabled={busy}>{t(busy ? 'loading' : 'confirmRejection')}</button>
+        </div>
+      </form>
     </Modal>}
   </main>
 }

@@ -20,6 +20,7 @@ export function DirectoryProvider({ children }) {
   const demoDataRef = useRef(demoData)
   const [demoRole, setDemoRole] = useState(() => isDemo ? readStorage('paderu-demo-role', null, true) : null)
   const [user, setUser] = useState(null)
+  const [profile, setProfile] = useState(null)
   const [authReady, setAuthReady] = useState(!supabase)
   const [recovery, setRecovery] = useState(false)
   const [catalog, setCatalog] = useState(() => (supabase && readCachedDirectory()) || emptyCatalog)
@@ -79,12 +80,25 @@ export function DirectoryProvider({ children }) {
 
   const userId = user?.id
   useEffect(() => {
-    if (!userId || !supabase) return undefined
+    if (!userId || !supabase) {
+      setProfile(null)
+      return undefined
+    }
     let current = true
     void onlineApi.loadFavourites(userId).then((items) => {
       if (current) setOnlineFavourites({ userId, items })
     }).catch(() => {})
+    void onlineApi.loadProfile(userId).then((loadedProfile) => {
+      if (current) setProfile(loadedProfile)
+    }).catch(() => {})
     return () => { current = false }
+  }, [userId])
+
+  const refreshProfile = useCallback(async () => {
+    if (!userId || !supabase) return null
+    const loadedProfile = await onlineApi.loadProfile(userId).catch(() => null)
+    if (loadedProfile) setProfile(loadedProfile)
+    return loadedProfile
   }, [userId])
 
   useEffect(() => {
@@ -313,7 +327,7 @@ export function DirectoryProvider({ children }) {
   return <DirectoryContext.Provider value={{
     businesses: visibleBusinesses, categories, categoryMap, isDemo, demoData, updateDemo, demoRole, openDemo,
     loading: online && loading, error, now, trustworthy, online, hasCatalog: Boolean(catalog.checkedAt), dataSaver, setDataSaver, showMedia,
-    refreshDirectory, user, authReady, recovery, setRecovery, signOut,
+    refreshDirectory, user, profile, refreshProfile, authReady, recovery, setRecovery, signOut,
     origin, geolocation, requestLocation, saved, toggleSaved,
     alerts, dismissAlerts, browserAlerts, enableBrowserAlerts,
   }}>{children}</DirectoryContext.Provider>

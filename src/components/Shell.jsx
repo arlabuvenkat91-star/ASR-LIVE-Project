@@ -68,7 +68,7 @@ export function Header() {
       <Brand />
       <nav className="desktop-nav" aria-label={t('discover')}>{renderLinks()}</nav>
       <div className="header-actions">
-        <Link className="button button-cta header-owner" to="/owner">
+        <Link className="button button-cta header-owner" to="/register">
           <span>{t('listBusiness')}</span>
           <span className="cta-chevron" aria-hidden="true"><ChevronRight size={15} /></span>
         </Link>
@@ -80,9 +80,10 @@ export function Header() {
     </div>
     <nav className="container mobile-nav" id="mobile-nav" hidden={!menuOpen} aria-label={t('discover')}>
       {renderLinks()}
+      <Link className="nav-link" to="/owner" onClick={() => setNavKey(null)}><Store size={15} />{t('ownerLogin')}</Link>
       <Link className="nav-link" to="/account" onClick={() => setNavKey(null)}><UserRound size={15} />{t('account')}</Link>
       <Link className="nav-link" to="/admin" onClick={() => setNavKey(null)}><ShieldCheck size={15} />{t('adminPortal')}</Link>
-      <Link className="button button-cta" to="/owner" onClick={() => setNavKey(null)}><Plus size={16} />{t('listBusiness')}</Link>
+      <Link className="button button-cta" to="/register" onClick={() => setNavKey(null)}><Plus size={16} />{t('listBusiness')}</Link>
     </nav>
   </header>
 }
@@ -95,6 +96,7 @@ export function Footer() {
       <nav aria-label={t('discover')}>
         <Link to="/#categories">{t('categories')}</Link>
         <Link to="/?view=map&status=all#directory">{t('mapView')}</Link>
+        <Link to="/register">{t('ownerRegisterTitle')}</Link>
         <Link to="/owner">{t('ownerPortal')}</Link>
         <Link to="/account">{t('account')}</Link>
         <Link to="/admin">{t('adminPortal')}</Link>

@@ -230,4 +230,61 @@ export const onlineApi = {
   loadEnquiries: async () => unwrap(await supabase.from('customer_enquiries').select('id,business_id,reply_email,message,status,created_at').order('created_at', { ascending: false })),
   setReportState: async (id, status) => unwrap(await supabase.from('customer_reports').update({ status }).eq('id', id).select('id').single()),
   markEnquiryRead: async (id) => unwrap(await supabase.from('customer_enquiries').update({ status: 'read' }).eq('id', id).select('id').single()),
+  loadProfile: async (userId) => unwrap(await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()),
+  loadProfiles: async () => unwrap(await supabase.from('profiles').select('*').order('created_at', { ascending: false })),
+  loadRegistrationRequests: async () => unwrap(await supabase.from('registration_requests').select('*').order('created_at', { ascending: false })),
+  reviewRegistrationRequest: async (requestId, action, reason) => unwrap(await supabase.rpc('review_registration_request', {
+    p_request_id: requestId, p_action: action, p_reason: reason || null,
+  })),
+  loadNotifications: async (isAdmin, userId) => {
+    const query = isAdmin
+      ? supabase.from('notifications').select('*').or(`recipient_role.eq.ADMIN,recipient_id.eq.${userId}`)
+      : supabase.from('notifications').select('*').eq('recipient_id', userId)
+    return unwrap(await query.order('created_at', { ascending: false }).limit(40))
+  },
+  markNotificationRead: async (id) => unwrap(await supabase.from('notifications').update({ read: true }).eq('id', id).select('id').single()),
+  loadStatusHistory: async (shopIds) => {
+    if (!shopIds?.length) return []
+    return unwrap(await supabase.from('shop_status_history').select('*').in('shop_id', shopIds).order('changed_at', { ascending: false }).limit(40))
+  },
+  registerShopOwnerAccount: async ({ ownerName, mobile, email, password, shop, photos = [], currentUser = null }) => {
+    if (currentUser) {
+      const result = unwrap(await supabase.rpc('register_shop_owner', {
+        p_payload: { owner_name: ownerName, mobile, shop },
+      }))
+      if (photos.length && result?.shop_id) {
+        const uploaded = []
+        for (const file of photos) {
+          await onlineApi.addPhoto({ id: result.shop_id, photos: uploaded }, file)
+          uploaded.push({ position: uploaded.length })
+        }
+      }
+      return { needsConfirmation: false, shopId: result?.shop_id }
+    }
+    const redirectTo = window.location.origin + '/owner'
+    const data = unwrap(await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          display_name: ownerName,
+          mobile,
+          role: 'SHOP_OWNER',
+          pending_shop: shop,
+        },
+        emailRedirectTo: redirectTo,
+      },
+    }))
+    if (data.session && photos.length && data.user?.id) {
+      const shopRow = unwrap(await supabase.from('businesses').select('id').eq('owner_id', data.user.id).order('created_at', { ascending: false }).limit(1).maybeSingle())
+      if (shopRow?.id) {
+        const uploaded = []
+        for (const file of photos) {
+          await onlineApi.addPhoto({ id: shopRow.id, photos: uploaded }, file)
+          uploaded.push({ position: uploaded.length })
+        }
+      }
+    }
+    return { needsConfirmation: !data.session, session: data.session }
+  },
 }

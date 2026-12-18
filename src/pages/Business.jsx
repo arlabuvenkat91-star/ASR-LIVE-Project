@@ -177,7 +177,7 @@ function BusinessContent({ business }) {
       <div className="detail-summary">
         <div className="card-kicker"><span className="card-category">{localValue(category, 'name', language) || t('other')}</span><Verification business={business} /></div>
         <div className="detail-title"><h1>{name}</h1>{!showMedia && <SavedButton business={business} />}</div>
-        <p className="detail-address"><MapPin size={19} />{[address, village, mandal !== village && mandal, t('region')].filter(Boolean).join(', ')}</p>
+        <p className="detail-address"><MapPin size={19} />{[address, village, mandal !== village && mandal, business.district && business.district !== mandal && business.district, t('region')].filter(Boolean).join(', ')}</p>
         <p className="detail-address"><Phone size={18} />{business.demo ? SAMPLE_PHONE : business.phone || t('phoneUnavailable')}</p>
         <div className="detail-status">
           <div><StatusPill code={code} demo={business.demo} /><UpdatedTime business={business} exact /></div>
