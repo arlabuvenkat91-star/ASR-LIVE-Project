@@ -90,30 +90,49 @@ function DashboardListing({ business, administrator, busy, onEdit, onRemove, mod
       </div>
       <button className="button button-outline" type="button" disabled={busy} onClick={onEdit}>{t('editBusiness')}</button>
     </div>
-    {administrator ? <div className="dashboard-actions">
-      {business.moderation !== 'approved' && <button className="button button-primary" type="button" disabled={busy}
-        onClick={() => moderate('approved')}>{t('approval')}</button>}
-      {business.moderation !== 'rejected' && <button className="button button-outline" type="button" disabled={busy}
-        onClick={() => moderate('rejected')}>{t('reject')}</button>}
-      {business.moderation === 'approved' && <>
-        <button className="button button-outline" type="button" disabled={busy}
-          onClick={() => moderate(business.verified_at ? 'unverify' : 'verify')}>{t(business.verified_at ? 'unverify' : 'verify')}</button>
-        <button className="button button-outline" type="button" disabled={busy}
-          onClick={() => moderate(business.featured ? 'unfeature' : 'feature')}>{t(business.featured ? 'unfeature' : 'markFeatured')}</button>
-      </>}
-      <button className="button button-danger dashboard-remove" type="button" disabled={busy} onClick={onRemove}>{t('remove')}</button>
-    </div> : <>
+    {administrator ? <>
+      <div className="admin-verify-details">
+        {business.phone && <span>{business.phone}</span>}
+        {(business.address || business.village) && <span>{[localValue(business, 'address', language), localValue(business, 'village', language), localValue(business, 'mandal', language)].filter(Boolean).join(', ')}</span>}
+      </div>
+      <div className="admin-photo-review">
+        <span className="admin-review-label">{t('submittedPhotosCount')} ({business.photos.length})</span>
+        {business.photos.length > 0 ? <div className="admin-photo-strip">
+          {business.photos.map((photo) => <div key={photo.id} className="admin-photo-tile">
+            <ListingImage photo={photo} category={category} name={shopName} />
+          </div>)}
+        </div> : <p className="muted status-note">{t('noPhotosUploaded')}</p>}
+      </div>
+      <div className="dashboard-actions">
+        {business.moderation !== 'approved' && <>
+          <button className="button button-primary" type="button" disabled={busy}
+            onClick={() => moderate('approveAndVerify')}>{t('approveAndVerify')}</button>
+          <button className="button button-outline" type="button" disabled={busy}
+            onClick={() => moderate('approved')}>{t('approval')}</button>
+        </>}
+        {business.moderation !== 'rejected' && <button className="button button-outline" type="button" disabled={busy}
+          onClick={() => moderate('rejected')}>{t('reject')}</button>}
+        {business.moderation === 'approved' && <>
+          <button className="button button-outline" type="button" disabled={busy}
+            onClick={() => moderate(business.verified_at ? 'unverify' : 'verify')}>{t(business.verified_at ? 'unverify' : 'verify')}</button>
+          <button className="button button-outline" type="button" disabled={busy}
+            onClick={() => moderate(business.featured ? 'unfeature' : 'feature')}>{t(business.featured ? 'unfeature' : 'markFeatured')}</button>
+        </>}
+        <button className="button button-danger dashboard-remove" type="button" disabled={busy} onClick={onRemove}>{t('remove')}</button>
+      </div>
+    </> : business.moderation === 'pending' ? <Notice>{t('pendingAdminNotice')}</Notice>
+      : business.moderation === 'rejected' ? <Notice error>{t('rejectedAdminNotice')}</Notice> : <>
       <div className="owner-report-row"><div><StatusPill code={publicStatus} demo={business.demo} />
         <UpdatedTime business={business} /></div><OwnerStatus key={business.status?.reported_at || business.id}
         business={business} busy={busy} onSave={onStatus} /></div>
-      {business.moderation === 'approved' && <div className="owner-share-row">
+      <div className="owner-share-row">
         <a className="button button-outline" href={whatsappUrl} target="_blank" rel="noopener noreferrer">
           <Share2 size={15} />{t('shareWhatsApp')}
         </a>
         <button className="button button-outline" type="button" onClick={copyLink}>
           {copied ? <Check size={15} /> : <Copy size={15} />}{t(copied ? 'copiedLink' : 'copyShopLink')}
         </button>
-      </div>}
+      </div>
       {!business.demo && <p className="muted status-note">{t('ownerStatusHint')}</p>}
     </>}
   </article>
@@ -314,9 +333,29 @@ export default function Dashboard({ type }) {
     ['approved', businesses.filter((business) => business.moderation === 'approved').length, BadgeCheck],
     ['enquiries', inbox.filter((item) => item.status === 'new').length, Mail],
   ]
+  const pendingCount = businesses.filter((business) => business.moderation === 'pending').length
   const areaOptions = useMemo(() => directoryAreas(isDemo ? demoData.businesses : [...businesses, ...catalogBusinesses]), [isDemo, demoData, businesses, catalogBusinesses])
   const selectedVillage = areaOptions.find((entry) => entry.id === villageFilter) || null
-  const listings = businesses.filter((item) => (filter === 'all' || item.moderation === filter) && matchesArea(item, villageFilter))
+  const listings = businesses
+    .filter((item) => (filter === 'all' || item.moderation === filter) && matchesArea(item, villageFilter))
+    .sort((a, b) => {
+      if (administrator && filter === 'all') {
+        if (a.moderation === 'pending' && b.moderation !== 'pending') return -1
+        if (b.moderation === 'pending' && a.moderation !== 'pending') return 1
+      }
+      return 0
+    })
+
+  async function applyModeration(id, action) {
+    await run(async () => {
+      if (action === 'approveAndVerify') {
+        await api.moderate(id, 'approved')
+        await api.moderate(id, 'verify')
+      } else {
+        await api.moderate(id, action)
+      }
+    })
+  }
 
   return <main className="container internal-page dashboard" id="main">
     <Link className="text-button crumb" to="/">{t('backDirectory')}</Link>
@@ -327,6 +366,13 @@ export default function Dashboard({ type }) {
     </div>
     {isDemo && <DemoNotice portal />}
     {isDemo && administrator && <p className="muted demo-moderation-note">{t('demoModeration')}</p>}
+    {administrator && pendingCount > 0 && <div className="admin-pending-alert">
+      <Notice><strong>{number.format(pendingCount)} {t('pendingApprovalsAlert')}</strong>
+        <button className="text-button" type="button" onClick={() => { setTab('businesses'); setFilter('pending') }}>
+          {t('reviewPendingNow')}
+        </button>
+      </Notice>
+    </div>}
     <div className="dashboard-stats">{stats.map(([label, count, Icon]) => <div key={label}><Icon size={22} /><strong>{number.format(count)}</strong><span>{t(label)}</span></div>)}</div>
     <nav className="dashboard-nav" aria-label={t('dashboard')}>
       {tabs.map(({ id, label, icon: Icon }) => <button type="button" className={id === tab ? 'dashboard-nav-active' : ''}
@@ -356,7 +402,7 @@ export default function Dashboard({ type }) {
           key={business.id} business={business} administrator={administrator} busy={busy}
           onEdit={() => showEditor(business.id)} onRemove={() => { setFault(false); setRemoving(business) }}
           onStatus={(code) => run(() => api.setStatus(business.id, code), 'statusSaved')}
-          moderate={(action) => run(() => api.moderate(business.id, action))} />)}</div> : <Empty title={t('nonePending')} />}
+          moderate={(action) => applyModeration(business.id, action)} />)}</div> : <Empty title={t('nonePending')} />}
       </>}
       {tab === 'categories' && <ManageCategories categories={categories} busy={busy}
         onAdd={() => { setFault(false); setCategoryEditor({}) }}
@@ -368,7 +414,7 @@ export default function Dashboard({ type }) {
     </div>}
     {(editor === 'new' || selectedBusiness) && <BusinessEditor key={editor} business={selectedBusiness} categories={categories}
       initialVillage={selectedVillage} api={api} run={run} busy={busy} fault={fault} isDemo={isDemo} administrator={administrator}
-      onClose={() => { setEditor(null); setFault(false) }} onSaved={(id) => setEditor(editor === 'new' ? id : null)} />}
+      onClose={() => { setEditor(null); setFault(false) }} onSaved={(id, done = true) => setEditor(done ? null : id)} />}
     {categoryEditor && <CategoryEditor key={categoryEditor.id || 'new'} category={categoryEditor.id ? categoryEditor : null}
       onClose={() => { setCategoryEditor(null); setFault(false) }} busy={busy} fault={fault}
       onSubmit={async (fields, creating) => { if (await run(() => api.saveCategory(fields, creating))) setCategoryEditor(null) }} />}

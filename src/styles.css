@@ -856,6 +856,8 @@ select option, select optgroup { background: #0f141d; color: #f8fafc; }
 .auth-card > .notice { margin-block: 11px; }
 .auth-submit { width: 100%; margin-top: 3px; }
 .auth-alternates, .account-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 7px 12px; margin-top: 13px; }
+.auth-admin-link { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.demo-cross-device { margin-top: 6px; font-size: .8rem; color: #fde68a; }
 .signout-control { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .signout-control small { color: #fca5a5; }
 .form-stack { display: grid; gap: 12px; }
@@ -928,6 +930,13 @@ select option, select optgroup { background: #0f141d; color: #f8fafc; }
 .quiet-badge { display: inline-flex; align-items: center; padding: 3px 7px; border-radius: 5px; color: #e2e8f0; background: rgba(255, 255, 255, 0.1); font-size: .75rem; font-weight: 700; }
 .moderation-pending { color: #fcd34d; background: rgba(245, 158, 11, 0.14); }
 .moderation-rejected { color: #fca5a5; background: rgba(239, 68, 68, 0.16); }
+.admin-pending-alert { margin-bottom: 12px; }
+.admin-verify-details { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .84rem; color: #cbd5e1; }
+.admin-photo-review { display: grid; gap: 7px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.admin-review-label { font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.admin-photo-strip { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-photo-tile { width: 118px; height: 82px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: #070b11; }
+.admin-photo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .dashboard-actions, .owner-report-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; border-top: 1px solid var(--line); padding-top: 12px; }
 .dashboard-actions .button { min-height: 38px; padding-block: 6px; font-size: .82rem; }
 .dashboard-remove { margin-left: auto; }

@@ -147,7 +147,10 @@ export function DemoNotice({ portal = false }) {
   const { t } = useLanguage()
   const { isDemo } = useDirectory()
   if (!isDemo) return null
-  return <Notice><strong>{t('demoDirectory')}</strong><p>{t(portal ? 'demoPortalHint' : 'demoDescription')}</p></Notice>
+  return <Notice><strong>{t('demoDirectory')}</strong>
+    <p>{t(portal ? 'demoPortalHint' : 'demoDescription')}</p>
+    {portal && <p className="demo-cross-device">{t('demoCrossDeviceHint')}</p>}
+  </Notice>
 }
 
 export function Empty({ title, hint, children, icon: Icon = Store }) {

@@ -384,6 +384,17 @@ const text = {
   invalidSignIn: ['Check your email and password, then try again.', 'మీ ఇమెయిల్, పాస్‌వర్డ్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.', 'अपना ईमेल और पासवर्ड जांचें और पुनः प्रयास करें।'],
   pleaseConfirm: ['Confirm your email before signing in.', 'సైన్ ఇన్ ముందు మీ ఇమెయిల్‌ను ధృవీకరించండి.', 'साइन इन से पहले ईमेल की पुष्टि करें।'],
   demoModeration: ['Demo approvals and verifications are simulated.', 'నమూనా ఆమోదాలు అభ్యాసం కోసం మాత్రమే.', 'डेमो स्वीकृतियाँ परीक्षण के लिए हैं।'],
+  shopPhotosRequired: ['Shop photos (at least 1 required for admin verification)', 'దుకాణం ఫోటోలు (నిర్వాహక ధృవీకరణకు కనీసం 1 అవసరం)', 'दुकान की फ़ोटो (एडमिन पुष्टि के लिए कम से कम 1 ज़रूरी)'],
+  photoRequiredError: ['Please add at least 1 real photo of your shop before submitting.', 'దయచేసి సమర్పించే ముందు మీ దుకాణం యొక్క కనీసం 1 ఫోటోను జతచేయండి.', 'सबमिट करने से पहले कृपया अपनी दुकान की कम से कम 1 फ़ोटो जोड़ें।'],
+  pendingAdminNotice: ['Waiting for Admin approval. Your shop photos and details are under review to prevent fake listings.', 'నిర్వాహకుడి ఆమోదం కోసం వేచి ఉంది. నకిలీ నమోదులను నివారించడానికి మీ దుకాణ ఫోటోలు, వివరాలు పరిశీలనలో ఉన్నాయి.', 'एडमिन की अनुमति की प्रतीक्षा है। फ़र्ज़ी पंजीकरण रोकने के लिए आपकी दुकान की फ़ोटो और विवरण की जाँच हो रही है।'],
+  rejectedAdminNotice: ['Not approved yet. Edit your shop details or upload clearer shop photos to resubmit for review.', 'ఆమోదించబడలేదు. మళ్లీ సమీక్షకు పంపడానికి వివరాలు లేదా స్పష్టమైన ఫోటోలను మార్చండి.', 'अभी स्वीकृत नहीं हुई। पुनः समीक्षा के लिए विवरण या स्पष्ट फ़ोटो अपडेट करें।'],
+  pendingApprovalsAlert: ['shop registration(s) waiting for admin permission', 'దుకాణ నమోదులు నిర్వాహక అనుమతి కోసం వేచి ఉన్నాయి', 'दुकान पंजीकरण एडमिन अनुमति की प्रतीक्षा में हैं'],
+  reviewPendingNow: ['Review pending', 'పెండింగ్ చూడండి', 'लंबित देखें'],
+  approveAndVerify: ['Approve & Verify', 'ఆమోదించి ధృవీకరించండి', 'स्वीकृत व सत्यापित करें'],
+  submittedPhotosCount: ['Shop photos for verification', 'ధృవీకరణ కోసం దుకాణం ఫోటోలు', 'सत्यापन के लिए दुकान फ़ोटो'],
+  noPhotosUploaded: ['No shop photos uploaded yet', 'ఇంకా దుకాణ ఫోటోలు అప్‌లోడ్ చేయలేదు', 'अभी कोई दुकान फ़ोटो अपलोड नहीं'],
+  goToAdminPortal: ['Website admin? Open Admin Approval Dashboard', 'వెబ్‌సైట్ అడ్మిన్? అడ్మిన్ ఆమోద డ్యాష్‌బోర్డ్ తెరవండి', 'वेबसाइट एडमिन हैं? एडमिन अनुमोदन डैशबोर्ड खोलें'],
+  demoCrossDeviceHint: ['Demo mode stores data only on this single browser/device. To receive & approve registrations from your friend’s mobile phone, connect Supabase (.env.local / Vercel).', 'డెమో మోడ్ ఈ బ్రౌజర్‌లో మాత్రమే డేటాను సేవ్ చేస్తుంది. వేరే ఫోన్ నుండి వచ్చిన నమోదులను చూడటానికి Supabase కనెక్ట్ చేయండి.', 'डेमो मोड केवल इसी ब्राउज़र पर डेटा सहेजता है। दूसरे फ़ोन के पंजीकरण देखने के लिए Supabase कनेक्ट करें।'],
 }
 
 const LanguageContext = createContext(null)

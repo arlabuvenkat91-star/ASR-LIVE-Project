@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ImagePlus, MapPin, Plus, Trash2 } from 'lucide-react'
 import { useLanguage } from '../lib/language'
 import { isValidPhoto } from '../lib/api'
@@ -109,10 +109,42 @@ export default function BusinessEditor({ business, categories, initialVillage, o
   const [hours, setHours] = useState(() => createHours().map((fallback) =>
     business?.hours.find((entry) => entry.day === fallback.day) || fallback))
   const [mapOpen, setMapOpen] = useState(false)
+  const [queuedPhotos, setQueuedPhotos] = useState([])
+  const [photoError, setPhotoError] = useState(false)
   const [error, setError] = useState('')
+  const previewUrlsRef = useRef([])
+  useEffect(() => () => {
+    for (const url of previewUrlsRef.current) URL.revokeObjectURL(url)
+  }, [])
   const category = categories.find((entry) => entry.id === draft.category_id)
   const existingCategory = categories.find((entry) => entry.id === business?.category_id)
   const hasMenu = ['restaurants', 'coffee'].includes(existingCategory?.icon) || business?.menu.length > 0
+
+  function queuePhotos(fileList) {
+    const files = [...(fileList || [])]
+    if (!files.length) return
+    const valid = []
+    let hadInvalid = false
+    for (const file of files) {
+      if (isValidPhoto(file)) {
+        const previewUrl = URL.createObjectURL(file)
+        previewUrlsRef.current.push(previewUrl)
+        valid.push({ id: crypto.randomUUID(), file, previewUrl })
+      } else {
+        hadInvalid = true
+      }
+    }
+    setPhotoError(hadInvalid)
+    if (valid.length) setQueuedPhotos((current) => [...current, ...valid].slice(0, 6))
+  }
+
+  function removeQueuedPhoto(id) {
+    setQueuedPhotos((current) => {
+      const target = current.find((item) => item.id === id)
+      if (target) URL.revokeObjectURL(target.previewUrl)
+      return current.filter((item) => item.id !== id)
+    })
+  }
 
   function setField(key, value) { setDraft((current) => ({ ...current, [key]: value })) }
   function updateDay(day, key, value) {
@@ -146,6 +178,10 @@ export default function BusinessEditor({ business, categories, initialVillage, o
       setError('sameHoursError')
       return
     }
+    if (!business && !administrator && queuedPhotos.length === 0) {
+      setError('photoRequiredError')
+      return
+    }
     const fields = {
       ...draft,
       name: draft.name.trim(), address: draft.address.trim(), mandal: draft.mandal.trim(), village: draft.village.trim(),
@@ -157,9 +193,22 @@ export default function BusinessEditor({ business, categories, initialVillage, o
       day: entry.day, mode: entry.mode, opens_at: entry.mode === 'hours' ? entry.opens_at : null,
       closes_at: entry.mode === 'hours' ? entry.closes_at : null,
     }))
-    let savedId
-    if (await run(async () => { savedId = await api.saveBusiness(business?.id || null, fields, schedule) },
-      business ? 'savedMessage' : 'listingSubmitted')) onSaved(savedId)
+    let savedId = business?.id || null
+    const completed = await run(async () => {
+      savedId = await api.saveBusiness(business?.id || null, fields, schedule)
+      if (!business && queuedPhotos.length) {
+        const uploaded = []
+        for (const entry of queuedPhotos) {
+          await api.addPhoto({ id: savedId, photos: uploaded }, entry.file)
+          uploaded.push({ position: uploaded.length })
+        }
+      }
+    }, business ? 'savedMessage' : 'listingSubmitted')
+    if (completed) {
+      onSaved(savedId, true)
+    } else if (!business && savedId) {
+      onSaved(savedId, false)
+    }
   }
 
   return <Modal title={t(business ? 'editBusiness' : 'addBusiness')} onClose={onClose} wide>
@@ -222,13 +271,30 @@ export default function BusinessEditor({ business, categories, initialVillage, o
           </div>
         })}</div>
       </fieldset>
+      {!business && <section className="editor-section">
+        <div className="panel-heading"><h3>{t(administrator ? 'photos' : 'shopPhotosRequired')}</h3>
+          <label className={'button button-outline upload-button' + (busy ? ' is-busy' : '')}><ImagePlus size={16} />{t('uploadPhoto')}
+            <input className="sr-only" type="file" multiple accept={imageTypes} disabled={busy} onChange={(event) => {
+              queuePhotos(event.target.files)
+              event.target.value = ''
+            }} />
+          </label>
+        </div>
+        <p className="muted">{t('photoHint')}</p>
+        {photoError && <Notice error>{t('invalidPhoto')}</Notice>}
+        {queuedPhotos.length > 0 && <div className="photo-manager">{queuedPhotos.map((photo) => <div key={photo.id}>
+          <img src={photo.previewUrl} alt="" />
+          <button className="icon-button" type="button" aria-label={t('removePhoto')} disabled={busy}
+            onClick={() => removeQueuedPhoto(photo.id)}><Trash2 size={16} /></button>
+        </div>)}</div>}
+      </section>}
       {error && <Notice error>{t(error)}</Notice>}
       <div className="form-actions"><button className="button button-outline" type="button" onClick={onClose}>{t('cancel')}</button>
         <button className="button button-primary" type="submit" disabled={busy}>{t(busy ? 'loading' : business ? 'save' : 'submit')}</button></div>
     </form>
-    {business ? <>
+    {business && <>
       <PhotoEditor business={business} category={existingCategory} api={api} run={run} busy={busy} />
       {hasMenu && <MenuEditor business={business} api={api} run={run} busy={busy} />}
-    </> : <p className="muted editor-hint">{t('saveFirst')}</p>}
+    </>}
   </Modal>
 }

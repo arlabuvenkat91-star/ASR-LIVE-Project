@@ -90,6 +90,9 @@ function AuthCard({ type, returnTo }) {
         </> : <button className="text-button" type="button" onClick={() => changeMode('signin')}>{t('signIn')}</button>}
       </div>
     </>}
+    {type === 'owner' && <div className="auth-admin-link">
+      <Link className="text-button" to="/admin">{t('goToAdminPortal')}</Link>
+    </div>}
   </div>
 }
 
