@@ -6,7 +6,7 @@ import { demoManagement } from '../lib/demoOwner'
 import { useDirectory } from '../lib/directory'
 import { localValue, validateOwnerRegistration } from '../lib/domain'
 import { useLanguage } from '../lib/language'
-import { DemoNotice, Notice, SignOutButton } from '../components/Shell'
+import { DemoNotice, Notice, SignOutButton, ConnectionBadge } from '../components/Shell'
 
 const imageTypes = 'image/jpeg,image/png,image/webp'
 
@@ -127,6 +127,12 @@ export default function Register() {
       }
       const api = isDemo ? demoManagement(updateDemo) : onlineApi
       const result = await api.registerShopOwnerAccount(payload)
+      console.info('[ASR LIVE] Registration submit completed:', {
+        mode: isDemo ? 'demo' : 'live',
+        shopName: payload.shop.name,
+        village: payload.shop.village,
+        needsConfirmation: Boolean(result?.needsConfirmation),
+      })
       if (!isDemo) {
         await Promise.all([refreshProfile(), refreshDirectory()])
       }
@@ -137,6 +143,7 @@ export default function Register() {
         photosPendingSignIn: Boolean(result?.photosPendingSignIn),
       })
     } catch (fault) {
+      console.error('[ASR LIVE] Registration submit error:', { code: fault?.code || null, message: fault?.message || null })
       if (fault?.code === 'email_already_exists') {
         setError('emailAlreadyExistsError')
       } else if (fault?.code === 'shop_already_registered') {
@@ -156,6 +163,8 @@ export default function Register() {
         <span className="auth-icon"><CheckCircle2 size={30} /></span>
         <span className="status-pill status-pending"><span className="status-dot" aria-hidden="true" />{t('statusPendingLabel')}</span>
         <h1>{submitted.shopName}</h1>
+        <ConnectionBadge />
+        {isDemo && <DemoNotice portal />}
         <Notice>
           <strong>{t('registrationSubmittedMessage')}</strong>
           {submitted.needsConfirmation && <p>{t(submitted.photosPendingSignIn ? 'photosAfterConfirmHint' : 'checkEmail')}</p>}
@@ -199,6 +208,7 @@ export default function Register() {
         </div>
       </div>
       {isDemo && <DemoNotice portal />}
+      <ConnectionBadge />
       {useExistingSession && <Notice><strong>{t('signedInRegisterAs')}:</strong> {user.email}</Notice>}
       <form className="form-stack register-form" onSubmit={handleSubmit}>
         <div className="form-grid">

@@ -394,7 +394,7 @@ const text = {
   submittedPhotosCount: ['Shop photos for verification', 'ధృవీకరణ కోసం దుకాణం ఫోటోలు', 'सत्यापन के लिए दुकान फ़ोटो'],
   noPhotosUploaded: ['No shop photos uploaded yet', 'ఇంకా దుకాణ ఫోటోలు అప్‌లోడ్ చేయలేదు', 'अभी कोई दुकान फ़ोटो अपलोड नहीं'],
   goToAdminPortal: ['Website admin? Open Admin Approval Dashboard', 'వెబ్‌సైట్ అడ్మిన్? అడ్మిన్ ఆమోద డ్యాష్‌బోర్డ్ తెరవండి', 'वेबसाइट एडमिन हैं? एडमिन अनुमोदन डैशबोर्ड खोलें'],
-  demoCrossDeviceHint: ['Demo mode stores data only on this single browser/device. To receive & approve registrations from your friend’s mobile phone, connect Supabase (.env.local / Vercel).', 'డెమో మోడ్ ఈ బ్రౌజర్‌లో మాత్రమే డేటాను సేవ్ చేస్తుంది. వేరే ఫోన్ నుండి వచ్చిన నమోదులను చూడటానికి Supabase కనెక్ట్ చేయండి.', 'डेमो मोड केवल इसी ब्राउज़र पर डेटा सहेजता है। दूसरे फ़ोन के पंजीकरण देखने के लिए Supabase कनेक्ट करें।'],
+  demoCrossDeviceHint: ['Demo mode stores data only on this single browser/device. To receive & approve registrations from your friend’s mobile phone, connect Supabase (VITE_SUPABASE_URL & VITE_SUPABASE_PUBLISHABLE_KEY in Netlify / Vercel Env Vars or .env.local) and trigger a fresh build/redeploy.', 'డెమో మోడ్ ఈ బ్రౌజర్‌లో మాత్రమే డేటాను సేవ్ చేస్తుంది. వేరే ఫోన్ నుండి వచ్చిన నమోదులను చూడటానికి Netlify / Vercel లో Supabase కనెక్ట్ చేసి రీడిప్లాయ్ చేయండి.', 'डेमो मोड केवल इसी ब्राउज़र पर डेटा सहेजता है। दूसरे फ़ोन के पंजीकरण देखने के लिए Netlify / Vercel में Supabase जोड़ें और री-डिप्लॉय करें।'],
   ownerRegisterTitle: ['Shop Owner Registration', 'దుకాణ యజమాని నమోదు', 'दुकानदार पंजीकरण'],
   ownerRegisterSubtitle: ['Register your shop on ASR LIVE. After Admin approval, you can mark your shop OPEN or CLOSED in real time.', 'ఏఎస్‌ఆర్ లైవ్‌లో మీ దుకాణాన్ని నమోదు చేయండి. నిర్వాహకుడు ఆమోదించిన తర్వాత మీరు తెరిచి/మూసి స్థితిని మార్చవచ్చు.', 'ASR LIVE पर अपनी दुकान पंजीकृत करें। एडमिन की स्वीकृति के बाद आप खुला/बंद अपडेट कर सकेंगे।'],
   ownerFullName: ['Owner Full Name', 'యజమాని పూర్తి పేరు', 'मालिक का पूरा नाम'],
@@ -467,6 +467,11 @@ const text = {
   photosAfterConfirmHint: ['Your registration is queued for Admin Approval. Please confirm your email, then sign in to attach your shop photos.', 'మీ నమోదు నిర్వాహకుడి ఆమోదం కోసం పంపబడింది. మీ ఇమెయిల్ ధృవీకరించి సైన్ ఇన్ చేసిన తర్వాత ఫోటోలు చేర్చండి.', 'आपका पंजीकरण एडमिन स्वीकृति के लिए भेज दिया गया है। ईमेल की पुष्टि करके साइन इन करें और फिर दुकान की फ़ोटो जोड़ें।'],
   signedInRegisterAs: ['Registering shop for signed-in account', 'సైన్ ఇన్ చేసిన ఖాతాకు దుకాణం నమోదు', 'साइन-इन खाते के लिए दुकान पंजीकरण'],
   migrationMissingNotice: ['Admin registration database table is missing or inaccessible. Run the SQL migrations in Supabase SQL Editor (`20261202` and `20261203`).', 'నమోదు డేటాబేస్ పట్టికలు అందుబాటులో లేవు. దయచేసి Supabase SQL Editor లో SQL మైగ్రేషన్‌లను రన్ చేయండి.', 'पंजीकरण डेटाबेस तालिका उपलब्ध नहीं है। कृपया Supabase SQL Editor में SQL माइग्रेशन चलाएँ।'],
+  liveDbConnected: ['Live Database Connected', 'లైవ్ డేటాబేస్ కనెక్ట్ అయింది', 'लाइव डेटाबेस कनेक्ट है'],
+  demoSingleDeviceBadge: ['Demo Mode (Single Device Only — No Cross-Phone Sync)', 'డెమో మోడ్ (ఈ డివైస్‌లో మాత్రమే — ఫోన్‌ల మధ్య సింక్ లేదు)', 'डेमो मोड (केवल इसी डिवाइस तक — अन्य फ़ोन से सिंक नहीं)'],
+  realtimeSubscribed: ['Realtime updates active', 'రియల్‌టైమ్ అప్‌డేట్స్ యాక్టివ్', 'रियलटाइम अपडेट सक्रिय'],
+  realtimeConnecting: ['Connecting to live updates…', 'లైవ్ అప్‌డేట్స్ కనెక్ట్ అవుతున్నాయి…', 'लाइव अपडेट से जुड़ रहा है…'],
+  realtimeErrorHint: ['Realtime connection interrupted — use Refresh or wait for auto-sync.', 'రియల్‌టైమ్ కనెక్షన్ నిలిచింది — Refresh బటన్ ఉపయోగించండి.', 'रियलटाइम कनेक्शन बाधित — कृपया Refresh का उपयोग करें।'],
 }
 
 const LanguageContext = createContext(null)

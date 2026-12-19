@@ -70,6 +70,7 @@ export function DirectoryProvider({ children }) {
   useEffect(() => {
     if (!supabase) return undefined
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      console.info('[ASR LIVE] Auth state change:', { event, signedIn: Boolean(session?.user), userId: session?.user?.id || null })
       setUser(session?.user || null)
       if (event === 'PASSWORD_RECOVERY') setRecovery(true)
       if (event === 'SIGNED_OUT') setRecovery(false)
@@ -85,14 +86,22 @@ export function DirectoryProvider({ children }) {
       return undefined
     }
     let current = true
+    void (async () => {
+      try {
+        const completed = await onlineApi.completePendingRegistration(user)
+        if (completed) void refreshRef.current()
+      } catch {}
+      const loadedProfile = await onlineApi.loadProfile(userId).catch((err) => {
+        console.warn('[ASR LIVE] Failed loading profile:', { code: err?.code, message: err?.message })
+        return null
+      })
+      if (current) setProfile(loadedProfile)
+    })()
     void onlineApi.loadFavourites(userId).then((items) => {
       if (current) setOnlineFavourites({ userId, items })
     }).catch(() => {})
-    void onlineApi.loadProfile(userId).then((loadedProfile) => {
-      if (current) setProfile(loadedProfile)
-    }).catch(() => {})
     return () => { current = false }
-  }, [userId])
+  }, [userId, user])
 
   const refreshProfile = useCallback(async () => {
     if (!userId || !supabase) return null

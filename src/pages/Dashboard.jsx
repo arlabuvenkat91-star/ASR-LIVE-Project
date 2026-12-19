@@ -13,7 +13,7 @@ import {
   fullTimestamp, indiaWeekday, localValue, matchesArea, statuses, statusLabels,
 } from '../lib/domain'
 import { categoryIcons } from '../components/icons'
-import { DemoNotice, Empty, Modal, Notice, Pending, SignOutButton } from '../components/Shell'
+import { ConnectionBadge, DemoNotice, Empty, Modal, Notice, Pending, SignOutButton } from '../components/Shell'
 import { ListingImage, StatusPill, UpdatedTime } from '../components/ListingCard'
 import BusinessEditor from '../components/BusinessEditor'
 
@@ -466,6 +466,7 @@ export default function Dashboard({ type }) {
     error: false,
     schemaError: '',
   })
+  const [realtimeState, setRealtimeState] = useState({ status: 'CONNECTING', error: '' })
   const [editor, setEditor] = useState(!administrator && params.get('add') === '1' ? 'new' : null)
   const [categoryEditor, setCategoryEditor] = useState(null)
   const [removing, setRemoving] = useState(null)
@@ -496,6 +497,14 @@ export default function Dashboard({ type }) {
         ? await onlineApi.loadStatusHistory(shopIds).catch(() => emptyRows)
         : emptyRows
       const schemaError = !reqRes.ok ? reqRes.error : (!profilesRes.ok ? profilesRes.error : '')
+      console.info('[ASR LIVE] Dashboard data loaded:', {
+        role: administrator ? 'ADMIN' : 'SHOP_OWNER',
+        businesses: businesses.length,
+        requests: reqRes.data.length,
+        pendingRequests: reqRes.data.filter((r) => r.status === 'pending').length,
+        notifications: notifRes.data.length,
+        schemaError: schemaError || null,
+      })
       if (sequence === loadSequence.current) {
         setOnlineRows({
           businesses,
@@ -509,21 +518,47 @@ export default function Dashboard({ type }) {
           schemaError,
         })
       }
-    } catch {
+    } catch (err) {
+      console.error('[ASR LIVE] Dashboard reload failed:', { code: err?.code, message: err?.message })
       if (sequence === loadSequence.current) setOnlineRows((rows) => ({ ...rows, loading: false, error: true }))
     }
   }, [isDemo, user, administrator])
 
   useEffect(() => {
-    if (isDemo) return undefined
+    if (isDemo || !supabase || !user?.id) return undefined
     let timer
-    const triggerReload = () => {
+    let activeChannel = true
+    const triggerReload = (payload) => {
+      if (payload) {
+        console.info('[ASR LIVE] Realtime change event received:', {
+          table: payload.table,
+          eventType: payload.eventType,
+          id: payload.new?.id || payload.old?.id || null,
+        })
+      }
       clearTimeout(timer)
       timer = setTimeout(() => { void reload(); void refreshProfile() }, 250)
     }
-    const channel = supabase.channel('paderu-management-' + type)
+    const channelName = `asr-dashboard-${type}-${user.id}`
+    let channel = supabase.channel(channelName)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'directory_changes' }, triggerReload)
-      .subscribe((status) => { if (status === 'SUBSCRIBED') void reload() })
+    if (administrator) {
+      channel = channel
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'registration_requests' }, triggerReload)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'businesses' }, triggerReload)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, triggerReload)
+    } else {
+      channel = channel
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'businesses', filter: `owner_id=eq.${user.id}` }, triggerReload)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'registration_requests', filter: `user_id=eq.${user.id}` }, triggerReload)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${user.id}` }, triggerReload)
+    }
+    channel.subscribe((status, err) => {
+      console.info('[ASR LIVE] Realtime subscription status:', { channel: channelName, status, error: err?.message || null })
+      if (!activeChannel) return
+      setRealtimeState({ status, error: err?.message || '' })
+      if (status === 'SUBSCRIBED') void reload()
+    })
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
         void reload()
@@ -535,6 +570,7 @@ export default function Dashboard({ type }) {
     void reload()
     const poll = setInterval(() => { void reload(); void refreshProfile() }, 20000)
     return () => {
+      activeChannel = false
       ++loadSequence.current
       clearTimeout(timer)
       clearInterval(poll)
@@ -542,7 +578,7 @@ export default function Dashboard({ type }) {
       document.removeEventListener('visibilitychange', onVisible)
       void supabase.removeChannel(channel)
     }
-  }, [isDemo, type, reload, refreshProfile])
+  }, [isDemo, type, user?.id, administrator, reload, refreshProfile])
 
   async function run(task, success = 'savedMessage') {
     if (active.current) return false
@@ -760,6 +796,20 @@ export default function Dashboard({ type }) {
     </div>
 
     {isDemo && <DemoNotice portal />}
+    <div className="dashboard-connection-row">
+      <ConnectionBadge />
+      {!isDemo && (
+        <span className={'status-pill ' + (realtimeState.status === 'SUBSCRIBED' ? 'status-open'
+          : realtimeState.status === 'CHANNEL_ERROR' || realtimeState.status === 'TIMED_OUT' ? 'status-pending' : 'status-rejected')}>
+          <span className="status-dot" aria-hidden="true" />
+          {t(realtimeState.status === 'SUBSCRIBED' ? 'realtimeSubscribed'
+            : realtimeState.status === 'CHANNEL_ERROR' || realtimeState.status === 'TIMED_OUT' ? 'realtimeErrorHint' : 'realtimeConnecting')}
+        </span>
+      )}
+    </div>
+    {!isDemo && (realtimeState.status === 'CHANNEL_ERROR' || realtimeState.status === 'TIMED_OUT') && (
+      <Notice error>{t('realtimeErrorHint')}{realtimeState.error ? ` (${realtimeState.error})` : ''}</Notice>
+    )}
     {isDemo && administrator && <p className="muted demo-moderation-note">{t('demoModeration')} {t('demoCrossDeviceHint')}</p>}
     {!isDemo && !administrator && profile?.role === 'ADMIN' && (
       <Notice>

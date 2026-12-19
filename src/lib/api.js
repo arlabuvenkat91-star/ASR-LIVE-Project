@@ -2,8 +2,37 @@ import { normalizeBusiness, STATUS_MAX_AGE_MS } from './domain'
 import { readStorage, writeStorage } from './storage'
 
 const projectUrl = import.meta.env.VITE_SUPABASE_URL?.trim()
-const publicKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
+const rawKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim()
+
+function isAllowedPublicKey(key) {
+  if (!key) return false
+  if (key.startsWith('sb_publishable_')) return true
+  if (key.startsWith('eyJ')) {
+    try {
+      const part = key.split('.')[1] || ''
+      const normalized = part.replace(/-/g, '+').replace(/_/g, '/')
+      const payload = JSON.parse(atob(normalized))
+      return payload?.role === 'anon'
+    } catch {
+      return false
+    }
+  }
+  return false
+}
+
+const publicKey = isAllowedPublicKey(rawKey) ? rawKey : ''
 export const isDemo = !projectUrl && !publicKey
+export const supabaseHost = (() => {
+  try {
+    return projectUrl ? new URL(projectUrl).hostname : ''
+  } catch {
+    return ''
+  }
+})()
+
+if (typeof window !== 'undefined') {
+  console.info('[ASR LIVE] Environment mode:', isDemo ? 'DEMO (localStorage only)' : `LIVE Supabase (${supabaseHost || 'invalid URL'})`)
+}
 async function connect() {
   try {
     const { createClient } = await import('@supabase/supabase-js')
@@ -157,8 +186,16 @@ export const onlineApi = {
   saveBusiness: async (id, details, hours) => unwrap(await supabase.rpc('save_directory_business', {
     p_id: id, p_business: details, p_hours: hours,
   })),
-  setStatus: async (id, code) => unwrap(await supabase.rpc('report_business_status', { p_id: id, p_code: code })),
-  moderate: async (id, action) => unwrap(await supabase.rpc('moderate_directory_business', { p_id: id, p_action: action })),
+  setStatus: async (id, code) => {
+    const result = unwrap(await supabase.rpc('report_business_status', { p_id: id, p_code: code }))
+    console.info('[ASR LIVE] Shop status updated:', { shopId: id, code })
+    return result
+  },
+  moderate: async (id, action) => {
+    const result = unwrap(await supabase.rpc('moderate_directory_business', { p_id: id, p_action: action }))
+    console.info('[ASR LIVE] Moderation action applied:', { shopId: id, action })
+    return result
+  },
   removeBusiness: async (business) => {
     unwrap(await supabase.from('businesses').delete().eq('id', business.id).select('id').single())
     await removeMedia([...business.photos, ...business.menu].map((item) => item.storage_path).filter(Boolean))
@@ -231,11 +268,33 @@ export const onlineApi = {
   setReportState: async (id, status) => unwrap(await supabase.from('customer_reports').update({ status }).eq('id', id).select('id').single()),
   markEnquiryRead: async (id) => unwrap(await supabase.from('customer_enquiries').update({ status: 'read' }).eq('id', id).select('id').single()),
   loadProfile: async (userId) => unwrap(await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()),
-  loadProfiles: async () => unwrap(await supabase.from('profiles').select('*').order('created_at', { ascending: false })),
-  loadRegistrationRequests: async () => unwrap(await supabase.from('registration_requests').select('*').order('created_at', { ascending: false })),
-  reviewRegistrationRequest: async (requestId, action, reason) => unwrap(await supabase.rpc('review_registration_request', {
-    p_request_id: requestId, p_action: action, p_reason: reason || null,
-  })),
+  loadProfiles: async () => {
+    const { data, error } = await supabase.from('profiles').select('*').order('created_at', { ascending: false })
+    if (error) {
+      console.error('[ASR LIVE] Profiles RLS/query error:', { code: error.code, message: error.message })
+      throw error
+    }
+    return data
+  },
+  loadRegistrationRequests: async () => {
+    const { data, error } = await supabase.from('registration_requests').select('*').order('created_at', { ascending: false })
+    if (error) {
+      console.error('[ASR LIVE] Registration requests retrieval error:', { code: error.code, message: error.message })
+      throw error
+    }
+    console.info('[ASR LIVE] Pending/all registration requests retrieved:', {
+      total: data?.length || 0,
+      pending: (data || []).filter((r) => r.status === 'pending').length,
+    })
+    return data
+  },
+  reviewRegistrationRequest: async (requestId, action, reason) => {
+    const result = unwrap(await supabase.rpc('review_registration_request', {
+      p_request_id: requestId, p_action: action, p_reason: reason || null,
+    }))
+    console.info('[ASR LIVE] Registration reviewed:', { requestId, action })
+    return result
+  },
   loadNotifications: async (isAdmin, userId) => {
     const query = isAdmin
       ? supabase.from('notifications').select('*').or(`recipient_role.eq.ADMIN,recipient_id.eq.${userId}`)
@@ -247,6 +306,40 @@ export const onlineApi = {
     if (!shopIds?.length) return []
     return unwrap(await supabase.from('shop_status_history').select('*').in('shop_id', shopIds).order('changed_at', { ascending: false }).limit(40))
   },
+  completePendingRegistration: async (user) => {
+    if (!user?.id || !supabase) return false
+    const pendingShop = user.user_metadata?.pending_shop
+    if (user.user_metadata?.role !== 'SHOP_OWNER' || !pendingShop || typeof pendingShop !== 'object') {
+      return false
+    }
+    const { data: existingShop, error: checkError } = await supabase
+      .from('businesses')
+      .select('id')
+      .eq('owner_id', user.id)
+      .limit(1)
+      .maybeSingle()
+    if (checkError) {
+      console.warn('[ASR LIVE] Pending shop check error:', { code: checkError.code, message: checkError.message })
+      return false
+    }
+    if (existingShop?.id) {
+      await supabase.auth.updateUser({ data: { pending_shop: null } }).catch(() => {})
+      return false
+    }
+    console.info('[ASR LIVE] Completing deferred shop registration after email verification for user:', user.id)
+    const ownerName = user.user_metadata?.display_name || user.email || 'Shop Owner'
+    const mobile = user.user_metadata?.mobile || ''
+    const { data: rpcResult, error: rpcError } = await supabase.rpc('register_shop_owner', {
+      p_payload: { owner_name: ownerName, mobile, shop: pendingShop },
+    })
+    if (rpcError) {
+      console.error('[ASR LIVE] Deferred register_shop_owner RPC error:', { code: rpcError.code, message: rpcError.message })
+      throw rpcError
+    }
+    console.info('[ASR LIVE] Deferred shop inserted successfully:', { shopId: rpcResult?.shop_id })
+    await supabase.auth.updateUser({ data: { pending_shop: null } }).catch(() => {})
+    return true
+  },
   registerShopOwnerAccount: async ({ ownerName, mobile, email, password, shop, photos = [], currentUser = null }) => {
     const uploadQueuedPhotos = async (shopId) => {
       if (!shopId || !photos.length) return
@@ -255,18 +348,39 @@ export const onlineApi = {
         await onlineApi.addPhoto({ id: shopId, photos: uploaded }, file)
         uploaded.push({ position: uploaded.length })
       }
+      console.info('[ASR LIVE] Uploaded queued shop photos:', { shopId, count: uploaded.length })
     }
 
-    const completeForSignedInUser = async () => {
-      const result = unwrap(await supabase.rpc('register_shop_owner', {
+    const completeForSignedInUser = async (signedInUserId) => {
+      const { data: existingShop } = await supabase
+        .from('businesses')
+        .select('id')
+        .eq('owner_id', signedInUserId)
+        .ilike('name', shop.name)
+        .ilike('village', shop.village)
+        .limit(1)
+        .maybeSingle()
+      if (existingShop?.id) {
+        console.warn('[ASR LIVE] Duplicate registration blocked for user:', signedInUserId)
+        const fault = new Error('This account already has a registered shop.')
+        fault.code = 'shop_already_registered'
+        throw fault
+      }
+
+      const { data: result, error: rpcError } = await supabase.rpc('register_shop_owner', {
         p_payload: { owner_name: ownerName, mobile, shop },
-      }))
+      })
+      if (rpcError) {
+        console.error('[ASR LIVE] Shop insertion RPC error:', { code: rpcError.code, message: rpcError.message })
+        throw rpcError
+      }
+      console.info('[ASR LIVE] Shop registration saved for user:', { userId: signedInUserId, shopId: result?.shop_id })
       await uploadQueuedPhotos(result?.shop_id)
       return { needsConfirmation: false, photosPendingSignIn: false, shopId: result?.shop_id }
     }
 
     if (currentUser) {
-      return completeForSignedInUser()
+      return completeForSignedInUser(currentUser.id)
     }
 
     const redirectTo = window.location.origin + '/owner'
@@ -290,32 +404,43 @@ export const onlineApi = {
       || (!signUpError && data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0)
 
     if (alreadyRegistered) {
+      console.info('[ASR LIVE] Email already exists in Supabase Auth, checking existing credentials...')
       const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email, password })
       if (signInError || !signInData?.session) {
+        console.warn('[ASR LIVE] Existing account login blocked:', { code: signInError?.code, message: signInError?.message })
         const fault = new Error('An account with this email already exists.')
         fault.code = 'email_already_exists'
         throw fault
       }
-      const existingShop = unwrap(
-        await supabase.from('businesses').select('id').eq('owner_id', signInData.user.id).limit(1).maybeSingle(),
-      )
-      if (existingShop?.id) {
-        const fault = new Error('This account already has a registered shop.')
-        fault.code = 'shop_already_registered'
-        throw fault
-      }
-      return completeForSignedInUser()
+      return completeForSignedInUser(signInData.user.id)
     }
 
-    if (signUpError) throw signUpError
+    if (signUpError) {
+      console.error('[ASR LIVE] Supabase auth.signUp failed:', { code: signUpError.code, message: signUpError.message })
+      throw signUpError
+    }
+
+    console.info('[ASR LIVE] Supabase auth.signUp succeeded:', {
+      userId: data?.user?.id || null,
+      hasSession: Boolean(data?.session),
+      needsEmailConfirmation: !data?.session,
+    })
 
     if (data?.session && data?.user?.id) {
-      const shopRow = unwrap(
-        await supabase.from('businesses').select('id').eq('owner_id', data.user.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
-      )
-      if (!shopRow?.id) {
-        return completeForSignedInUser()
+      const { data: shopRow, error: queryError } = await supabase
+        .from('businesses')
+        .select('id')
+        .eq('owner_id', data.user.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (queryError) {
+        console.warn('[ASR LIVE] Post-signup shop verification query warning:', { code: queryError.code, message: queryError.message })
       }
+      if (!shopRow?.id) {
+        return completeForSignedInUser(data.user.id)
+      }
+      console.info('[ASR LIVE] Shop inserted cleanly by signup trigger:', { shopId: shopRow.id })
       await uploadQueuedPhotos(shopRow.id)
       return { needsConfirmation: false, photosPendingSignIn: false, shopId: shopRow.id, session: data.session }
     }

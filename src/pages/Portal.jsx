@@ -4,7 +4,7 @@ import { Heart, ShieldCheck, Store, UserRound } from 'lucide-react'
 import { useDirectory } from '../lib/directory'
 import { useLanguage } from '../lib/language'
 import { supabase, unwrap } from '../lib/api'
-import { DemoNotice, Notice, Pending, SignOutButton } from '../components/Shell'
+import { ConnectionBadge, DemoNotice, Notice, Pending, SignOutButton } from '../components/Shell'
 import Dashboard from './Dashboard'
 
 const configuration = {
@@ -65,6 +65,7 @@ function AuthCard({ type, returnTo }) {
     <span className="auth-icon"><Icon size={29} strokeWidth={1.6} /></span>
     <h1>{t(reset ? 'resetPassword' : register ? config.register : config.title)}</h1>
     <p className="auth-intro">{t(config.intro)}</p>
+    <ConnectionBadge />
     {isDemo ? <>
       <DemoNotice portal />
       <button className="button button-primary auth-submit" type="button" onClick={() => {
@@ -152,6 +153,9 @@ export default function Portal({ type }) {
   const currentCheck = adminCheck?.id === checkUser && adminCheck?.attempt === adminAttempt ? adminCheck : null
   const isCheckingAdmin = Boolean(checkUser && !currentCheck)
   const ownerDenied = type === 'owner' && !isDemo && Boolean(user) && profile?.role === 'PUBLIC_USER'
+  if (ownerDenied) {
+    console.warn('[ASR LIVE] Owner route denied: signed-in account has PUBLIC_USER role', { userId: user?.id })
+  }
 
   useEffect(() => {
     if (!checkUser || !supabase) {
@@ -160,6 +164,11 @@ export default function Portal({ type }) {
     }
     let active = true
     void supabase.rpc('directory_is_admin').then(({ data, error }) => {
+      console.info('[ASR LIVE] Admin authentication check:', {
+        userId: checkUser,
+        allowed: Boolean(data) && !error,
+        error: error ? { code: error.code, message: error.message } : null,
+      })
       if (active) setAdminCheck({ id: checkUser, attempt: adminAttempt, allowed: Boolean(data) && !error, failed: Boolean(error) })
     })
     return () => { active = false }

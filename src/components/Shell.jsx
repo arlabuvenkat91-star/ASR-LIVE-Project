@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Bell, ChevronDown, ChevronRight, CircleAlert, Compass, Globe2, Grid2X2, Heart, LogOut, Map, MapPin, Menu, Plus, Search, ShieldCheck, Sparkles, Store, UserRound, X } from 'lucide-react'
 import { useLanguage } from '../lib/language'
 import { useDirectory } from '../lib/directory'
+import { supabaseHost } from '../lib/api'
 
 export function Brand() {
   const { t } = useLanguage()
@@ -143,6 +144,22 @@ export function SignOutButton() {
     try { await signOut() } catch { setError(true) } finally { setBusy(false) }
   }}><LogOut size={16} />{t('signOut')}</button>
   {error && <small role="alert">{t('genericError')}</small>}</div>
+}
+
+export function ConnectionBadge() {
+  const { t } = useLanguage()
+  const { isDemo } = useDirectory()
+  if (isDemo) {
+    return <span className="status-pill status-pending connection-badge" title={t('demoCrossDeviceHint')}>
+      <span className="status-dot" aria-hidden="true" />
+      {t('demoSingleDeviceBadge')}
+    </span>
+  }
+  if (!supabaseHost) return null
+  return <span className="status-pill status-approved connection-badge">
+    <span className="status-dot" aria-hidden="true" />
+    {t('liveDbConnected')} · {supabaseHost}
+  </span>
 }
 
 export function DemoNotice({ portal = false }) {

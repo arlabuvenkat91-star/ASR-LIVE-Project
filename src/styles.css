@@ -1065,6 +1065,9 @@ select option, select optgroup { background: #0f141d; color: #f8fafc; }
 }
 .history-row strong { display: block; color: #fff; font-size: .95rem; }
 .history-row p { margin: 2px 0 0; font-size: .8rem; }
+.connection-badge { margin-bottom: 8px; max-width: 100%; overflow-wrap: anywhere; text-transform: none; letter-spacing: .01em; font-size: .75rem; }
+.dashboard-connection-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.dashboard-connection-row .connection-badge { margin-bottom: 0; }
 
 @media (max-width: 1120px) {
   .header-layout { gap: 11px; }
