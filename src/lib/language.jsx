@@ -462,6 +462,11 @@ const text = {
   ownerEmailCol: ['Email Address', 'ఇమెయిల్ చిరునామా', 'ईमेल पता'],
   rejectionReasonRequired: ['Please provide a reason for rejection.', 'దయచేసి తిరస్కరణ కారణాన్ని నమోదు చేయండి.', 'कृपया अस्वीकार करने का कारण लिखें।'],
   fullLocationLabel: ['Location & Maps', 'స్థానం & Maps', 'स्थान और मैप्स'],
+  emailAlreadyExistsError: ['An account with this email already exists. Enter your existing account password or sign in at Shop Owner Sign-In first.', 'ఈ ఇమెయిల్‌తో ఖాతా ఇప్పటికే ఉంది. మీ ప్రస్తుత పాస్‌వర్డ్‌ను నమోదు చేయండి లేదా ముందుగా సైన్ ఇన్ చేయండి.', 'इस ईमेल से खाता पहले से मौजूद है। अपना मौजूदा पासवर्ड डालें या पहले साइन इन करें।'],
+  shopAlreadyRegisteredError: ['This email already has a shop registration. Sign in at Shop Owner Dashboard to view your status.', 'ఈ ఇమెయిల్‌తో ఇప్పటికే దుకాణం నమోదైంది. స్థితి చూడటానికి యజమాని డ్యాష్‌బోర్డ్‌లో సైన్ ఇన్ చేయండి.', 'इस ईमेल पर दुकान पहले से पंजीकृत है। स्थिति देखने के लिए दुकानदार डैशबोर्ड में साइन इन करें।'],
+  photosAfterConfirmHint: ['Your registration is queued for Admin Approval. Please confirm your email, then sign in to attach your shop photos.', 'మీ నమోదు నిర్వాహకుడి ఆమోదం కోసం పంపబడింది. మీ ఇమెయిల్ ధృవీకరించి సైన్ ఇన్ చేసిన తర్వాత ఫోటోలు చేర్చండి.', 'आपका पंजीकरण एडमिन स्वीकृति के लिए भेज दिया गया है। ईमेल की पुष्टि करके साइन इन करें और फिर दुकान की फ़ोटो जोड़ें।'],
+  signedInRegisterAs: ['Registering shop for signed-in account', 'సైన్ ఇన్ చేసిన ఖాతాకు దుకాణం నమోదు', 'साइन-इन खाते के लिए दुकान पंजीकरण'],
+  migrationMissingNotice: ['Admin registration database table is missing or inaccessible. Run the SQL migrations in Supabase SQL Editor (`20261202` and `20261203`).', 'నమోదు డేటాబేస్ పట్టికలు అందుబాటులో లేవు. దయచేసి Supabase SQL Editor లో SQL మైగ్రేషన్‌లను రన్ చేయండి.', 'पंजीकरण डेटाबेस तालिका उपलब्ध नहीं है। कृपया Supabase SQL Editor में SQL माइग्रेशन चलाएँ।'],
 }
 
 const LanguageContext = createContext(null)

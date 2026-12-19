@@ -248,21 +248,29 @@ export const onlineApi = {
     return unwrap(await supabase.from('shop_status_history').select('*').in('shop_id', shopIds).order('changed_at', { ascending: false }).limit(40))
   },
   registerShopOwnerAccount: async ({ ownerName, mobile, email, password, shop, photos = [], currentUser = null }) => {
-    if (currentUser) {
+    const uploadQueuedPhotos = async (shopId) => {
+      if (!shopId || !photos.length) return
+      const uploaded = []
+      for (const file of photos) {
+        await onlineApi.addPhoto({ id: shopId, photos: uploaded }, file)
+        uploaded.push({ position: uploaded.length })
+      }
+    }
+
+    const completeForSignedInUser = async () => {
       const result = unwrap(await supabase.rpc('register_shop_owner', {
         p_payload: { owner_name: ownerName, mobile, shop },
       }))
-      if (photos.length && result?.shop_id) {
-        const uploaded = []
-        for (const file of photos) {
-          await onlineApi.addPhoto({ id: result.shop_id, photos: uploaded }, file)
-          uploaded.push({ position: uploaded.length })
-        }
-      }
-      return { needsConfirmation: false, shopId: result?.shop_id }
+      await uploadQueuedPhotos(result?.shop_id)
+      return { needsConfirmation: false, photosPendingSignIn: false, shopId: result?.shop_id }
     }
+
+    if (currentUser) {
+      return completeForSignedInUser()
+    }
+
     const redirectTo = window.location.origin + '/owner'
-    const data = unwrap(await supabase.auth.signUp({
+    const { data, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -274,17 +282,48 @@ export const onlineApi = {
         },
         emailRedirectTo: redirectTo,
       },
-    }))
-    if (data.session && photos.length && data.user?.id) {
-      const shopRow = unwrap(await supabase.from('businesses').select('id').eq('owner_id', data.user.id).order('created_at', { ascending: false }).limit(1).maybeSingle())
-      if (shopRow?.id) {
-        const uploaded = []
-        for (const file of photos) {
-          await onlineApi.addPhoto({ id: shopRow.id, photos: uploaded }, file)
-          uploaded.push({ position: uploaded.length })
-        }
+    })
+
+    const alreadyRegistered =
+      signUpError?.code === 'user_already_exists'
+      || /already registered/i.test(signUpError?.message || '')
+      || (!signUpError && data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0)
+
+    if (alreadyRegistered) {
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email, password })
+      if (signInError || !signInData?.session) {
+        const fault = new Error('An account with this email already exists.')
+        fault.code = 'email_already_exists'
+        throw fault
       }
+      const existingShop = unwrap(
+        await supabase.from('businesses').select('id').eq('owner_id', signInData.user.id).limit(1).maybeSingle(),
+      )
+      if (existingShop?.id) {
+        const fault = new Error('This account already has a registered shop.')
+        fault.code = 'shop_already_registered'
+        throw fault
+      }
+      return completeForSignedInUser()
     }
-    return { needsConfirmation: !data.session, session: data.session }
+
+    if (signUpError) throw signUpError
+
+    if (data?.session && data?.user?.id) {
+      const shopRow = unwrap(
+        await supabase.from('businesses').select('id').eq('owner_id', data.user.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      )
+      if (!shopRow?.id) {
+        return completeForSignedInUser()
+      }
+      await uploadQueuedPhotos(shopRow.id)
+      return { needsConfirmation: false, photosPendingSignIn: false, shopId: shopRow.id, session: data.session }
+    }
+
+    return {
+      needsConfirmation: !data?.session,
+      photosPendingSignIn: !data?.session && photos.length > 0,
+      session: data?.session || null,
+    }
   },
 }

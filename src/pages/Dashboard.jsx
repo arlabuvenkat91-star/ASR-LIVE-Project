@@ -309,7 +309,7 @@ function RegistrationRequestsPanel({ requests, businesses, categoryMap, busy, on
                   <button type="button" className="button button-outline" disabled={busy}
                     onClick={() => onView({ req, shop: matchedShop })}>{t('viewDetails')}</button>
                   {req.status !== 'approved' && <button type="button" className="button button-primary" disabled={busy}
-                    onClick={() => onApprove(req.id)}>{t('approveAction')}</button>}
+                    onClick={() => onApprove(req)}>{t('approveAction')}</button>}
                   {req.status !== 'rejected' && <button type="button" className="button button-danger" disabled={busy}
                     onClick={() => onReject(req)}>{t('rejectAction')}</button>}
                 </div>
@@ -464,6 +464,7 @@ export default function Dashboard({ type }) {
     statusHistory: emptyRows,
     loading: !isDemo,
     error: false,
+    schemaError: '',
   })
   const [editor, setEditor] = useState(!administrator && params.get('add') === '1' ? 'new' : null)
   const [categoryEditor, setCategoryEditor] = useState(null)
@@ -483,19 +484,30 @@ export default function Dashboard({ type }) {
     if (isDemo || !user) return
     const sequence = ++loadSequence.current
     try {
-      const [businesses, messages, requests, profiles, notifications] = await Promise.all([
+      const [businesses, messages, reqRes, profilesRes, notifRes] = await Promise.all([
         managedBusinesses(user.id, administrator),
         administrator ? onlineApi.loadReports() : onlineApi.loadEnquiries(),
-        onlineApi.loadRegistrationRequests().catch(() => emptyRows),
-        administrator ? onlineApi.loadProfiles().catch(() => emptyRows) : Promise.resolve(emptyRows),
-        onlineApi.loadNotifications(administrator, user.id).catch(() => emptyRows),
+        onlineApi.loadRegistrationRequests().then((data) => ({ ok: true, data })).catch((err) => ({ ok: false, data: emptyRows, error: err?.message || 'Error' })),
+        administrator ? onlineApi.loadProfiles().then((data) => ({ ok: true, data })).catch((err) => ({ ok: false, data: emptyRows, error: err?.message || 'Error' })) : Promise.resolve({ ok: true, data: emptyRows }),
+        onlineApi.loadNotifications(administrator, user.id).then((data) => ({ ok: true, data })).catch(() => ({ ok: true, data: emptyRows })),
       ])
       const shopIds = businesses.map((item) => item.id)
       const statusHistory = !administrator && shopIds.length > 0
         ? await onlineApi.loadStatusHistory(shopIds).catch(() => emptyRows)
         : emptyRows
+      const schemaError = !reqRes.ok ? reqRes.error : (!profilesRes.ok ? profilesRes.error : '')
       if (sequence === loadSequence.current) {
-        setOnlineRows({ businesses, messages, requests, profiles, notifications, statusHistory, loading: false, error: false })
+        setOnlineRows({
+          businesses,
+          messages,
+          requests: reqRes.data,
+          profiles: profilesRes.data,
+          notifications: notifRes.data,
+          statusHistory,
+          loading: false,
+          error: false,
+          schemaError,
+        })
       }
     } catch {
       if (sequence === loadSequence.current) setOnlineRows((rows) => ({ ...rows, loading: false, error: true }))
@@ -505,17 +517,29 @@ export default function Dashboard({ type }) {
   useEffect(() => {
     if (isDemo) return undefined
     let timer
+    const triggerReload = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => { void reload(); void refreshProfile() }, 250)
+    }
     const channel = supabase.channel('paderu-management-' + type)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'directory_changes' }, () => {
-        clearTimeout(timer)
-        timer = setTimeout(() => { void reload(); void refreshProfile() }, 300)
-      }).subscribe()
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'directory_changes' }, triggerReload)
+      .subscribe((status) => { if (status === 'SUBSCRIBED') void reload() })
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void reload()
+        void refreshProfile()
+      }
+    }
+    window.addEventListener('focus', onVisible)
+    document.addEventListener('visibilitychange', onVisible)
     void reload()
-    const poll = setInterval(() => { void reload(); void refreshProfile() }, 30000)
+    const poll = setInterval(() => { void reload(); void refreshProfile() }, 20000)
     return () => {
       ++loadSequence.current
       clearTimeout(timer)
       clearInterval(poll)
+      window.removeEventListener('focus', onVisible)
+      document.removeEventListener('visibilitychange', onVisible)
       void supabase.removeChannel(channel)
     }
   }, [isDemo, type, reload, refreshProfile])
@@ -549,10 +573,38 @@ export default function Dashboard({ type }) {
     ? demoData.businesses.filter((item) => administrator || item.owner_id === 'demo-owner')
     : onlineRows.businesses
   const messages = isDemo ? (administrator ? demoData.reports : demoData.enquiries) : onlineRows.messages
-  const requests = isDemo
+  const rawRequests = isDemo
     ? (demoData.registrationRequests || []).filter((item) => administrator || item.user_id === 'demo-owner')
     : onlineRows.requests
   const allProfiles = isDemo ? (demoData.profiles || []) : onlineRows.profiles
+  const profileMap = new Map(allProfiles.map((p) => [p.id, p]))
+  const requestShopIds = new Set(rawRequests.map((r) => r.shop_id))
+  const fallbackRequests = administrator
+    ? businesses
+      .filter((b) => !requestShopIds.has(b.id) && (b.moderation === 'pending' || b.moderation === 'rejected'))
+      .map((b) => {
+        const owner = profileMap.get(b.owner_id)
+        return {
+          id: 'shop:' + b.id,
+          shop_id: b.id,
+          user_id: b.owner_id,
+          owner_name: owner?.display_name || t('ownerPortal'),
+          mobile: b.phone || owner?.mobile || '—',
+          email: '',
+          shop_name: b.name,
+          category_id: b.category_id,
+          shop_address: b.address,
+          village: b.village,
+          district: b.district,
+          google_maps_url: b.google_maps_url,
+          status: b.moderation,
+          rejection_reason: owner?.rejection_reason || null,
+          created_at: b.created_at || b.updated_at,
+          isFallback: true,
+        }
+      })
+    : emptyRows
+  const requests = [...rawRequests, ...fallbackRequests]
   const notifications = isDemo
     ? (demoData.notifications || []).filter((item) => administrator ? item.recipient_role === 'ADMIN' : item.recipient_id === 'demo-owner')
     : onlineRows.notifications
@@ -583,7 +635,8 @@ export default function Dashboard({ type }) {
   const approvedOwnerShops = businesses.filter((b) => b.moderation === 'approved')
   const ownerAccountStatus = ownerProfile?.account_status
     || (approvedOwnerShops.length > 0 ? 'APPROVED' : latestRequest?.status === 'rejected' ? 'REJECTED' : 'PENDING')
-  const ownerBlocked = !administrator && !onlineRows.loading && (ownerAccountStatus !== 'APPROVED' || approvedOwnerShops.length === 0)
+  const ownerBlocked = !administrator && !onlineRows.loading
+    && (ownerAccountStatus !== 'APPROVED' || (businesses.length > 0 && approvedOwnerShops.length === 0))
 
   const stats = administrator ? [
     ['totalShopOwners', totalShopOwnersCount, UserRound],
@@ -621,8 +674,17 @@ export default function Dashboard({ type }) {
     })
   }
 
-  async function handleApproveRequest(requestId) {
-    const ok = await run(() => api.reviewRegistrationRequest(requestId, 'approved', ''), 'approvalNotificationSuccess')
+  async function handleApproveRequest(reqOrId) {
+    const req = typeof reqOrId === 'object' ? reqOrId : requests.find((item) => item.id === reqOrId)
+    if (!req) return
+    const ok = await run(async () => {
+      if (req.isFallback) {
+        await api.moderate(req.shop_id, 'approved')
+        await api.moderate(req.shop_id, 'verify')
+      } else {
+        await api.reviewRegistrationRequest(req.id, 'approved', '')
+      }
+    }, 'approvalNotificationSuccess')
     if (ok) setDetailRequest(null)
   }
 
@@ -633,8 +695,14 @@ export default function Dashboard({ type }) {
       return
     }
     setRejectError('')
-    const targetId = rejectModal.id
-    const ok = await run(() => api.reviewRegistrationRequest(targetId, 'rejected', rejectReason.trim()), 'rejectionNotificationSuccess')
+    const targetReq = rejectModal
+    const ok = await run(async () => {
+      if (targetReq.isFallback) {
+        await api.moderate(targetReq.shop_id, 'rejected')
+      } else {
+        await api.reviewRegistrationRequest(targetReq.id, 'rejected', rejectReason.trim())
+      }
+    }, 'rejectionNotificationSuccess')
     if (ok) {
       setRejectModal(null)
       setRejectReason('')
@@ -681,11 +749,23 @@ export default function Dashboard({ type }) {
           <p>{t(administrator ? 'adminIntro' : 'ownerIntro')}</p>
         </div>
       </div>
-      <SignOutButton />
+      <div className="account-actions">
+        {!isDemo && (
+          <button type="button" className="button button-outline" disabled={busy} onClick={() => { void reload(); void refreshProfile() }}>
+            {t('refresh')}
+          </button>
+        )}
+        <SignOutButton />
+      </div>
     </div>
 
     {isDemo && <DemoNotice portal />}
     {isDemo && administrator && <p className="muted demo-moderation-note">{t('demoModeration')} {t('demoCrossDeviceHint')}</p>}
+    {!isDemo && !administrator && profile?.role === 'ADMIN' && (
+      <Notice>
+        <strong>{t('adminPortal')}:</strong> <Link className="text-button" to="/admin">{t('goToAdminPortal')}</Link>
+      </Notice>
+    )}
 
     {administrator && pendingCount > 0 && <div className="admin-pending-alert">
       <Notice>
@@ -711,6 +791,7 @@ export default function Dashboard({ type }) {
     />
 
     {onlineRows.error && <Notice error>{t('genericError')} <button className="text-button" type="button" onClick={reload}>{t('refresh')}</button></Notice>}
+    {onlineRows.schemaError && <Notice error>{t('migrationMissingNotice')} ({onlineRows.schemaError})</Notice>}
     {fault && !editor && !categoryEditor && !removing && !rejectModal && <Notice error>{t('genericError')}</Notice>}
     {message && <Notice>{t(message)}</Notice>}
 
@@ -872,7 +953,7 @@ export default function Dashboard({ type }) {
           }}>{t('rejectAction')}</button>
         )}
         {detailRequest.req.status !== 'approved' && (
-          <button type="button" className="button button-primary" disabled={busy} onClick={() => handleApproveRequest(detailRequest.req.id)}>
+          <button type="button" className="button button-primary" disabled={busy} onClick={() => handleApproveRequest(detailRequest.req)}>
             <CheckCircle2 size={15} />{t('approveAction')}
           </button>
         )}

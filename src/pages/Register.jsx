@@ -40,6 +40,18 @@ export default function Register() {
     for (const url of previewUrlsRef.current) URL.revokeObjectURL(url)
   }, [])
 
+  const useExistingSession = !isDemo && Boolean(user) && profile?.role === 'PUBLIC_USER'
+
+  useEffect(() => {
+    if (!useExistingSession || !user) return
+    setFields((current) => ({
+      ...current,
+      ownerName: current.ownerName || profile?.display_name || '',
+      mobile: current.mobile || profile?.mobile || '',
+      email: user.email || current.email,
+    }))
+  }, [useExistingSession, user, profile])
+
   const activeCategories = useMemo(
     () => categories.filter((c) => c.active).sort((a, b) => a.position - b.position || a.id.localeCompare(b.id)),
     [categories],
@@ -81,7 +93,7 @@ export default function Register() {
     setError('')
     setErrorText('')
 
-    const check = validateOwnerRegistration(fields)
+    const check = validateOwnerRegistration(fields, { skipPassword: useExistingSession })
     if (!check.valid) {
       setError(check.errorKey)
       return
@@ -95,9 +107,10 @@ export default function Register() {
     try {
       const payload = {
         ownerName: fields.ownerName.trim(),
-        mobile: fields.mobile.trim(),
+        mobile: fields.mobile.replace(/[\u00A0\s]+/g, ' ').trim(),
         email: fields.email.trim(),
         password: fields.password,
+        currentUser: useExistingSession ? user : null,
         photos: queuedPhotos.map((p) => p.file),
         shop: {
           name: fields.shopName.trim(),
@@ -121,10 +134,17 @@ export default function Register() {
         shopName: payload.shop.name,
         village: payload.shop.village,
         needsConfirmation: Boolean(result?.needsConfirmation),
+        photosPendingSignIn: Boolean(result?.photosPendingSignIn),
       })
     } catch (fault) {
-      setErrorText(fault?.message || '')
-      setError('genericError')
+      if (fault?.code === 'email_already_exists') {
+        setError('emailAlreadyExistsError')
+      } else if (fault?.code === 'shop_already_registered') {
+        setError('shopAlreadyRegisteredError')
+      } else {
+        setErrorText(fault?.message || '')
+        setError('genericError')
+      }
     } finally {
       setBusy(false)
     }
@@ -138,7 +158,7 @@ export default function Register() {
         <h1>{submitted.shopName}</h1>
         <Notice>
           <strong>{t('registrationSubmittedMessage')}</strong>
-          {submitted.needsConfirmation && <p>{t('checkEmail')}</p>}
+          {submitted.needsConfirmation && <p>{t(submitted.photosPendingSignIn ? 'photosAfterConfirmHint' : 'checkEmail')}</p>}
         </Notice>
         <p className="muted">{t('pendingAdminNotice')}</p>
         <div className="account-actions">
@@ -179,6 +199,7 @@ export default function Register() {
         </div>
       </div>
       {isDemo && <DemoNotice portal />}
+      {useExistingSession && <Notice><strong>{t('signedInRegisterAs')}:</strong> {user.email}</Notice>}
       <form className="form-stack register-form" onSubmit={handleSubmit}>
         <div className="form-grid">
           <label>{t('ownerFullName')} *
@@ -191,6 +212,7 @@ export default function Register() {
           </label>
           <label>{t('email')} *
             <input type="email" name="email" autoComplete="email" required maxLength={254}
+              readOnly={useExistingSession}
               value={fields.email} onChange={(e) => setField('email', e.target.value)} />
           </label>
           <label>{t('shopNameLabel')} *
@@ -232,15 +254,17 @@ export default function Register() {
             <input type="time" name="closesAt" required value={fields.closesAt}
               onChange={(e) => setField('closesAt', e.target.value)} />
           </label>
-          <label>{t('password')} *
-            <input type="password" name="password" autoComplete="new-password" required minLength={8} maxLength={128}
-              value={fields.password} onChange={(e) => setField('password', e.target.value)} />
-            <small>{t('passwordHint')}</small>
-          </label>
-          <label>{t('confirmPassword')} *
-            <input type="password" name="confirmPassword" autoComplete="new-password" required minLength={8} maxLength={128}
-              value={fields.confirmPassword} onChange={(e) => setField('confirmPassword', e.target.value)} />
-          </label>
+          {!useExistingSession && <>
+            <label>{t('password')} *
+              <input type="password" name="password" autoComplete="new-password" required minLength={8} maxLength={128}
+                value={fields.password} onChange={(e) => setField('password', e.target.value)} />
+              <small>{t('passwordHint')}</small>
+            </label>
+            <label>{t('confirmPassword')} *
+              <input type="password" name="confirmPassword" autoComplete="new-password" required minLength={8} maxLength={128}
+                value={fields.confirmPassword} onChange={(e) => setField('confirmPassword', e.target.value)} />
+            </label>
+          </>}
         </div>
 
         <section className="editor-section">

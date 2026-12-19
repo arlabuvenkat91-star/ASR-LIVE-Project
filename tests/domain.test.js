@@ -144,4 +144,19 @@ test('Google Maps URL parser extracts coordinates and validates owner registrati
   })
   assert.equal(ok.valid, true)
   assert.equal(ok.maps.latitude, 18.08)
+
+  const signedInNbsp = validateOwnerRegistration({
+    ownerName: 'Pandu',
+    mobile: '+91\u00A098765\u00A043210',
+    email: 'pandu@example.com',
+    shopName: 'Pandu Kirana',
+    categoryId: 'grocery',
+    address: 'Market Street',
+    village: 'Paderu',
+    district: 'Alluri Sitharama Raju',
+    googleMapsUrl: '',
+    password: '',
+    confirmPassword: '',
+  }, { skipPassword: true })
+  assert.equal(signedInNbsp.valid, true)
 })

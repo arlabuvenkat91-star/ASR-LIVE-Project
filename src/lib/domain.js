@@ -368,9 +368,9 @@ export function parseGoogleMapsUrl(rawUrl) {
   return { valid: true, url: parsed.href, latitude: null, longitude: null }
 }
 
-export function validateOwnerRegistration(fields) {
+export function validateOwnerRegistration(fields, { skipPassword = false } = {}) {
   const ownerName = String(fields.ownerName || '').trim()
-  const mobile = String(fields.mobile || '').trim()
+  const mobile = String(fields.mobile || '').replace(/[\u00A0\s]+/g, ' ').trim()
   const email = String(fields.email || '').trim()
   const shopName = String(fields.shopName || '').trim()
   const categoryId = String(fields.categoryId || '').trim()
@@ -389,11 +389,13 @@ export function validateOwnerRegistration(fields) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { valid: false, errorKey: 'invalidEmail' }
   }
-  if (password.length < 8) {
-    return { valid: false, errorKey: 'passwordHint' }
-  }
-  if (password !== confirmPassword) {
-    return { valid: false, errorKey: 'passwordMismatch' }
+  if (!skipPassword) {
+    if (password.length < 8) {
+      return { valid: false, errorKey: 'passwordHint' }
+    }
+    if (password !== confirmPassword) {
+      return { valid: false, errorKey: 'passwordMismatch' }
+    }
   }
   const maps = parseGoogleMapsUrl(fields.googleMapsUrl)
   if (!maps.valid) {
