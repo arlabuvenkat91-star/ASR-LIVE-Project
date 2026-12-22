@@ -1,10 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { addPhotoLinks, cacheDirectory, isDemo, loadDirectory, onlineApi, readCachedDirectory, supabase, unwrap } from './api'
-import { initialDemo } from './demo'
+import { addPhotoLinks, cacheDirectory, isConfigured, loadDirectory, onlineApi, readCachedDirectory, supabase, unwrap } from './api'
 import { baseCategories, statusExpiresAt, availability, statusLabels } from './domain'
 import { readStorage, writeStorage } from './storage'
 
-const DemoKey = 'paderu-demo-v1'
 const dataSaverKey = 'paderu-data-saver'
 const snapshotLifetime = 90000
 const emptyCatalog = { businesses: [], categories: baseCategories, clockOffset: 0, checkedAt: 0, loadedAt: 0 }
@@ -16,9 +14,6 @@ function connectionNeedsDataSaver() {
 }
 
 export function DirectoryProvider({ children }) {
-  const [demoData, setDemoData] = useState(() => isDemo ? readStorage(DemoKey, null) || initialDemo() : null)
-  const demoDataRef = useRef(demoData)
-  const [demoRole, setDemoRole] = useState(() => isDemo ? readStorage('paderu-demo-role', null, true) : null)
   const [user, setUser] = useState(null)
   const [profile, setProfile] = useState(null)
   const [authReady, setAuthReady] = useState(!supabase)
@@ -26,14 +21,14 @@ export function DirectoryProvider({ children }) {
   const [catalog, setCatalog] = useState(() => (supabase && readCachedDirectory()) || emptyCatalog)
   const [catalogPhotos, setCatalogPhotos] = useState(null)
   const [loading, setLoading] = useState(Boolean(supabase) && !catalog.checkedAt)
-  const [error, setError] = useState(!isDemo && !supabase ? 'setupError' : '')
+  const [error, setError] = useState(!supabase ? 'setupError' : '')
   const [online, setOnline] = useState(() => navigator.onLine)
   const [slowConnection, setSlowConnection] = useState(connectionNeedsDataSaver)
   const [dataSaverPreference, setDataSaverPreference] = useState(() => readStorage(dataSaverKey, null))
   const [wallClock, setWallClock] = useState(() => Date.now())
   const [origin, setOrigin] = useState(null)
   const [geolocation, setGeolocation] = useState('idle')
-  const [guestFavourites, setGuestFavourites] = useState(() => readStorage(isDemo ? 'paderu-demo-saved' : 'paderu-saved', []))
+  const [guestFavourites, setGuestFavourites] = useState(() => readStorage('paderu-saved', []))
   const [onlineFavourites, setOnlineFavourites] = useState({ userId: null, items: [] })
   const [alerts, setAlerts] = useState([])
   const [browserAlerts, setBrowserAlerts] = useState(() => typeof Notification !== 'undefined' && Notification.permission === 'granted' && readStorage('asr-browser-alerts', false))
@@ -187,9 +182,7 @@ export function DirectoryProvider({ children }) {
     }
   }, [])
 
-  const businesses = useMemo(() => isDemo
-    ? demoData.businesses.filter((business) => business.moderation === 'approved')
-    : catalog.businesses, [demoData, catalog.businesses])
+  const businesses = catalog.businesses
 
   useEffect(() => {
     const localNow = Date.now()
@@ -206,26 +199,10 @@ export function DirectoryProvider({ children }) {
   }, [businesses, catalog.clockOffset, catalog.loadedAt, wallClock])
 
   const refreshDirectory = useCallback(() => refreshRef.current(), [])
-  const updateDemo = useCallback((update) => {
-    const next = update(demoDataRef.current)
-    if (!writeStorage(DemoKey, next)) throw new Error('Demo storage is full')
-    demoDataRef.current = next
-    setDemoData(next)
-    setWallClock(Date.now())
-  }, [])
-
-  const openDemo = useCallback((role) => {
-    writeStorage('paderu-demo-role', role, true)
-    setDemoRole(role)
-  }, [])
 
   const signOut = useCallback(async () => {
-    if (isDemo) {
-      openDemo(null)
-    } else if (supabase) {
-      unwrap(await supabase.auth.signOut())
-    }
-  }, [openDemo])
+    if (supabase) unwrap(await supabase.auth.signOut())
+  }, [])
 
   const requestLocation = useCallback(() => new Promise((resolve) => {
     if (!navigator.geolocation) {
@@ -251,7 +228,7 @@ export function DirectoryProvider({ children }) {
   const toggleSaved = useCallback(async (id) => {
     if (pendingFavourites.current.has(id)) return
     const alreadySaved = saved.has(id)
-    if (user) {
+    if (user && supabase) {
       pendingFavourites.current.add(id)
       try {
         await onlineApi.toggleFavourite(id, user.id, alreadySaved)
@@ -265,17 +242,17 @@ export function DirectoryProvider({ children }) {
     } else {
       setGuestFavourites((items) => {
         const next = items.includes(id) ? items.filter((item) => item !== id) : [...items, id]
-        writeStorage(isDemo ? 'paderu-demo-saved' : 'paderu-saved', next)
+        writeStorage('paderu-saved', next)
         return next
       })
     }
   }, [saved, user])
 
-  const categories = isDemo ? demoData.categories : catalog.categories
+  const categories = catalog.categories
   const categoryMap = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories])
   const now = wallClock + catalog.clockOffset
   const snapshotAge = wallClock - catalog.loadedAt
-  const trustworthy = online && (isDemo || (!error && catalog.loadedAt > 0 && snapshotAge >= 0 && snapshotAge < snapshotLifetime))
+  const trustworthy = online && Boolean(supabase) && !error && catalog.loadedAt > 0 && snapshotAge >= 0 && snapshotAge < snapshotLifetime
   const visibleBusinesses = showMedia && catalogPhotos?.catalog === catalog ? catalogPhotos.businesses : businesses
 
   useEffect(() => {
@@ -334,8 +311,8 @@ export function DirectoryProvider({ children }) {
   const dismissAlerts = useCallback(() => setAlerts([]), [])
 
   return <DirectoryContext.Provider value={{
-    businesses: visibleBusinesses, categories, categoryMap, isDemo, demoData, updateDemo, demoRole, openDemo,
-    loading: online && loading, error, now, trustworthy, online, hasCatalog: Boolean(catalog.checkedAt), dataSaver, setDataSaver, showMedia,
+    businesses: visibleBusinesses, categories, categoryMap, isConfigured,
+    loading: online && Boolean(supabase) && loading, error, now, trustworthy, online, hasCatalog: Boolean(catalog.checkedAt), dataSaver, setDataSaver, showMedia,
     refreshDirectory, user, profile, refreshProfile, authReady, recovery, setRecovery, signOut,
     origin, geolocation, requestLocation, saved, toggleSaved,
     alerts, dismissAlerts, browserAlerts, enableBrowserAlerts,

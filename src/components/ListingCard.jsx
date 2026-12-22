@@ -6,18 +6,18 @@ import { useDirectory } from '../lib/directory'
 import { useLanguage } from '../lib/language'
 import {
   availability, computeTrustScore, directionsUrl, distanceKm, fullTimestamp, hoursLabel, indiaWeekday, localValue,
-  SAMPLE_PHONE, statusLabels, timestampLabel,
+  statusLabels, timestampLabel,
 } from '../lib/domain'
 import { categoryIcons } from './icons'
 import { Modal, Pending } from './Shell'
 
 const LeafletMap = lazy(() => import('./LeafletMap'))
 
-export function StatusPill({ code, demo = false }) {
+export function StatusPill({ code }) {
   const { t } = useLanguage()
   const label = t(statusLabels[code] || statusLabels.unconfirmed)
   return <span className={'status-pill status-' + code}>
-    <span className="status-dot" aria-hidden="true" />{label}{demo && <small>{t('demo')}</small>}
+    <span className="status-dot" aria-hidden="true" />{label}
   </span>
 }
 
@@ -51,30 +51,15 @@ export function SavedButton({ business }) {
 
 export function ListingActions({ business, includeDetails = false }) {
   const { t } = useLanguage()
-  const { online, origin } = useDirectory()
-  const [dialog, setDialog] = useState(null)
-  const onClose = () => setDialog(null)
-  return <>
-    <div className="listing-actions">
-      {business.demo
-        ? <button className="button button-call" type="button" onClick={() => setDialog('call')}><Phone size={15} />{t('call')}</button>
-        : business.phone
-          ? <a className="button button-call" href={'tel:' + business.phone.replace(/[^\d+]/g, '')}><Phone size={15} />{t('call')}</a>
-          : <button className="button button-call" type="button" disabled><Phone size={15} />{t('call')}</button>}
-      {business.demo
-        ? <button className="button button-outline" type="button" onClick={() => setDialog('directions')}><Navigation size={15} />{t('directions')}</button>
-        : <a className="button button-outline" href={directionsUrl(business, origin)} target="_blank"
-            rel="noopener noreferrer"><Navigation size={15} />{t('directions')}</a>}
-      {includeDetails && <Link className="button button-details" to={'/business/' + business.id}>{t('details')}</Link>}
-    </div>
-    {dialog === 'call' && <Modal title={t('samplePhone')} onClose={onClose}>
-      <p className="muted">{t('samplePhoneHint')}</p><p className="example-number">{SAMPLE_PHONE}</p>
-    </Modal>}
-    {dialog === 'directions' && <Modal title={t('sampleLocation')} onClose={onClose} wide>
-      <p className="muted">{t('sampleLocationHint')}</p>
-      {online && <Suspense fallback={<Pending compact />}><LeafletMap businesses={[business]} compact /></Suspense>}
-    </Modal>}
-  </>
+  const { origin } = useDirectory()
+  return <div className="listing-actions">
+    {business.phone
+      ? <a className="button button-call" href={'tel:' + business.phone.replace(/[^\d+]/g, '')}><Phone size={15} />{t('call')}</a>
+      : <button className="button button-call" type="button" disabled><Phone size={15} />{t('call')}</button>}
+    <a className="button button-outline" href={directionsUrl(business, origin)} target="_blank"
+      rel="noopener noreferrer"><Navigation size={15} />{t('directions')}</a>
+    {includeDetails && <Link className="button button-details" to={'/business/' + business.id}>{t('details')}</Link>}
+  </div>
 }
 
 export function UpdatedTime({ business, exact = false }) {
@@ -83,13 +68,12 @@ export function UpdatedTime({ business, exact = false }) {
   const timestamp = business.status?.reported_at
   const full = fullTimestamp(timestamp, language)
   if (!full) return <span>{t('noStatusUpdate')}</span>
-  return <span>{t(business.demo ? 'sampleUpdated' : 'statusTimestamp')} <time dateTime={timestamp}
+  return <span>{t('statusTimestamp')} <time dateTime={timestamp}
     title={full}>{exact ? full : timestampLabel(timestamp, language, now, t)}</time></span>
 }
 
 export function Verification({ business }) {
   const { t } = useLanguage()
-  if (business.demo) return null
   const Icon = business.verified_at ? BadgeCheck : Info
   return <span className={'verification' + (business.verified_at ? ' verified' : '')}><Icon size={15} />
     {t(business.verified_at ? 'verified' : 'unverified')}</span>
@@ -159,7 +143,7 @@ export function ListingCard({ business, eager }) {
       {showMedia && <Link to={'/business/' + business.id} className="card-image-link" aria-label={name}>
         <ListingImage photo={business.photos[0]} name={name} category={category} eager={eager} />
       </Link>}
-      <div className="card-status"><StatusPill code={availability(business, now, trustworthy)} demo={business.demo} /></div>
+      <div className="card-status"><StatusPill code={availability(business, now, trustworthy)} /></div>
       <SavedButton business={business} />
     </div>
     <div className="card-body">
@@ -174,7 +158,7 @@ export function ListingCard({ business, eager }) {
       <div className="card-info">
         <div><MapPin size={16} /><span>{[address, village, mandal !== village && mandal, business.district && business.district !== mandal && business.district].filter(Boolean).join(', ')}</span></div>
         <div><Clock3 size={16} /><span>{t('hoursToday')} · {hoursLabel(today, language, t)}</span></div>
-        <div><Phone size={15} /><span>{business.demo ? SAMPLE_PHONE : business.phone || t('phoneUnavailable')}</span></div>
+        <div><Phone size={15} /><span>{business.phone || t('phoneUnavailable')}</span></div>
       </div>
       <div className="card-update">
         <UpdatedTime business={business} />

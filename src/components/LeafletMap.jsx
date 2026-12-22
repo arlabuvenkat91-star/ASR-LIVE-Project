@@ -36,8 +36,7 @@ function listingPopup(business, code, language, t, navigate) {
   badge.className = 'map-popup-status ' + statusPinClass(code)
   badge.textContent = t(statusLabels[code] || statusLabels.unconfirmed)
   const address = document.createElement('p')
-  const demoLabel = business.demo ? t('demo') + ' · ' : ''
-  address.textContent = demoLabel + [localValue(business, 'address', language), localValue(business, 'village', language)].filter(Boolean).join(', ')
+  address.textContent = [localValue(business, 'address', language), localValue(business, 'village', language)].filter(Boolean).join(', ')
   const link = document.createElement('a')
   link.href = '/business/' + encodeURIComponent(business.id)
   link.textContent = t('details')
@@ -100,7 +99,7 @@ export default function LeafletMap({ businesses = noBusinesses, origin, compact 
     const listings = businesses.filter(hasPoint)
     const coded = listings.map((business) => ({ business, code: availability(business, now, trustworthy) }))
     const markerContent = JSON.stringify([language, origin, point, coded.map(({ business, code }) => [
-      business.id, business.demo, code, business.latitude, business.longitude, localValue(business, 'name', language),
+      business.id, code, business.latitude, business.longitude, localValue(business, 'name', language),
       localValue(business, 'address', language), localValue(business, 'village', language),
     ])])
     if (markerContent === rendered.current) return
@@ -110,7 +109,7 @@ export default function LeafletMap({ businesses = noBusinesses, origin, compact 
     const bounds = []
     for (const { business, code } of coded) {
       const position = [business.latitude, business.longitude]
-      const name = (business.demo ? t('demo') + ' · ' : '') + localValue(business, 'name', language)
+      const name = localValue(business, 'name', language)
       const marker = L.marker(position, { icon: makeBusinessIcon(code), title: name, alt: name })
         .bindPopup(() => listingPopup(business, code, language, t, navigate)).addTo(group)
       marker.getElement()?.setAttribute('aria-label', name)

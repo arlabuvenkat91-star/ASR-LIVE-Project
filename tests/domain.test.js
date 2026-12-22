@@ -22,11 +22,14 @@ test('availability requires a verified listing, a newer report, a fresh snapshot
     Date.parse(expires_at)), 'unconfirmed')
 })
 
-test('older demo status records also expire four hours after the last report', () => {
-  const demo = { demo: true, status: { code: 'open', reported_at, expires_at: null } }
-  assert.equal(availability(demo, now), 'open')
-  assert.equal(availability(demo, Date.parse(expires_at)), 'unconfirmed')
-  assert.equal(availability(demo, now, false), 'unconfirmed')
+test('live status records expire four hours after the last report even with a later expires_at', () => {
+  const extended = {
+    verified_at: '2026-12-01T11:00:00Z',
+    status: { code: 'open', reported_at, expires_at: '2026-12-01T20:00:00Z' },
+  }
+  assert.equal(availability(extended, now), 'open')
+  assert.equal(availability(extended, Date.parse(expires_at)), 'unconfirmed')
+  assert.equal(availability(extended, now, false), 'unconfirmed')
 })
 
 test('Telugu category and village searches work in the same query', () => {

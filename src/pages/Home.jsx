@@ -27,7 +27,7 @@ const pageSize = 9
 
 function Hero({ query, onSearch, onVoiceIntent, useNearby, areas, area, onFinderAction, businesses, categories, now, openCount, categoryCount, trustworthy }) {
   const { t, language, locale } = useLanguage()
-  const { isDemo, geolocation, showMedia } = useDirectory()
+  const { geolocation, showMedia } = useDirectory()
   const [draft, setDraft] = useState(query)
   const [finderArea, setFinderArea] = useState(area)
   const [ownerArea, setOwnerArea] = useState('')
@@ -98,9 +98,6 @@ function Hero({ query, onSearch, onVoiceIntent, useNearby, areas, area, onFinder
           <div className="hero-badges">
             <span className="hero-brand-pill"><span className="live-dot" aria-hidden="true" />ASR <strong>LIVE</strong></span>
             <span className="hero-region"><MapPin size={14} strokeWidth={2.2} />{t('region')}</span>
-            {isDemo && <span className="hero-demo" title={t('demoDescription')}>
-              <span aria-hidden="true" />{t('demoDirectory')}
-            </span>}
           </div>
           <h1 id="hero-heading">{t('heroFirst')} <em>{t('heroLast')}</em></h1>
           <p className="hero-description">{t('heroDescription')}</p>
@@ -160,8 +157,8 @@ function Hero({ query, onSearch, onVoiceIntent, useNearby, areas, area, onFinder
           onClick={() => onFinderAction({ area: '', status: 'open', category: '', q: '', view: '' })}>
           <span className="hero-trust-pulse" aria-hidden="true"><span /></span>
           <div className="hero-trust-meta">
-            <span className="hero-trust-kicker">{t(isDemo ? 'demoDirectory' : 'liveLabel')}</span>
-            <span className="hero-trust-label">{t(isDemo ? 'demoOpen' : 'openRightNow')}</span>
+            <span className="hero-trust-kicker">{t('liveLabel')}</span>
+            <span className="hero-trust-label">{t('openRightNow')}</span>
             <span className="hero-trust-sub">{number.format(count)} {t('shopsListed')}</span>
           </div>
           <strong className="hero-trust-score">{trustworthy ? number.format(openCount) : '—'}</strong>
@@ -275,11 +272,10 @@ function FollowAlertsBanner() {
 
 function DirectoryStats({ count, open, categories }) {
   const { t, locale } = useLanguage()
-  const { isDemo } = useDirectory()
   const number = new Intl.NumberFormat(locale)
   const stats = [
-    { count, label: isDemo ? 'demoCounts' : 'totalRegistered', icon: Store, tone: 'mint' },
-    { count: open, label: isDemo ? 'demoOpen' : 'openRightNow', icon: Clock3, tone: 'lime' },
+    { count, label: 'totalRegistered', icon: Store, tone: 'mint' },
+    { count: open, label: 'openRightNow', icon: Clock3, tone: 'lime' },
     { count: categories, label: 'businessCategories', icon: Grid2X2, tone: 'peach' },
   ]
   return <dl className="stat-strip">
@@ -330,7 +326,7 @@ function RecentListings({ businesses }) {
           <div className="recent-text">
             <span className="recent-name">{localValue(business, 'name', language)}</span>
             <UpdatedTime business={business} />
-            <div className="recent-status"><StatusPill code={availability(business, now, trustworthy)} demo={business.demo} /></div>
+            <div className="recent-status"><StatusPill code={availability(business, now, trustworthy)} /></div>
           </div>
         </Link>
       })}
@@ -352,7 +348,7 @@ function DirectoryMap({ businesses, origin }) {
         <MapPin size={17} />
         <span><strong>{localValue(business, 'name', language)}</strong>
           <span>{localValue(business, 'village', language)}</span>
-          <StatusPill code={availability(business, now, trustworthy)} demo={business.demo} />
+          <StatusPill code={availability(business, now, trustworthy)} />
           <UpdatedTime business={business} /></span>
       </button>)}
     </aside>}
@@ -362,7 +358,7 @@ function DirectoryMap({ businesses, origin }) {
 export default function Home() {
   const { t, language, locale } = useLanguage()
   const {
-    businesses, categories, categoryMap, now, trustworthy, origin, saved, isDemo, online,
+    businesses, categories, categoryMap, now, trustworthy, origin, saved, online,
     loading, geolocation, requestLocation, dataSaver, setDataSaver,
   } = useDirectory()
   const { search } = useLocation()
@@ -410,7 +406,7 @@ export default function Home() {
   const directoryTitle = medicalFinder ? t('medicalFinder') : query ? t('searchResults') :
     categoryLabel || t(filter === 'open' ? 'openNow' : filter === 'saved' ? 'saved' : 'directory')
   const emptyTitle = t(medicalFinder ? 'noOpenMedical' : filter === 'saved' ? 'noSaved' :
-    filter === 'open' ? (isDemo ? 'noOpenDemo' : 'noOpen') : 'noListings')
+    filter === 'open' ? 'noOpen' : 'noListings')
   const emptyHint = t(medicalFinder ? 'noOpenMedicalHint' : filter === 'saved' ? 'noSavedHint' :
     filter === 'open' ? 'noOpenHint' : 'noListingsHint')
   const filteredLanding = !query && !category && !area && !map && filter === 'open'
@@ -442,7 +438,7 @@ export default function Home() {
           <div>
             <h2 id="directory-heading">{filter === 'open' && !query && !category && <span className="heading-dot" aria-hidden="true" />}{directoryTitle}</h2>
             {query ? <p>{t('resultFor')} <strong>“{query}”</strong></p> : filter === 'open'
-              ? <p>{t(isDemo ? 'demoOpenNote' : 'openNote')}</p> : null}
+              ? <p>{t('openNote')}</p> : null}
           </div>
           <div className="view-toggle" aria-label={t('mapView')}>
             <button className={!showMap ? 'view-active' : ''} type="button" aria-pressed={!showMap}

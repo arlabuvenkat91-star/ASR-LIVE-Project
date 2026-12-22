@@ -21,7 +21,7 @@ function isAllowedPublicKey(key) {
 }
 
 const publicKey = isAllowedPublicKey(rawKey) ? rawKey : ''
-export const isDemo = !projectUrl && !publicKey
+export const isConfigured = Boolean(projectUrl && publicKey)
 export const supabaseHost = (() => {
   try {
     return projectUrl ? new URL(projectUrl).hostname : ''
@@ -31,7 +31,11 @@ export const supabaseHost = (() => {
 })()
 
 if (typeof window !== 'undefined') {
-  console.info('[ASR LIVE] Environment mode:', isDemo ? 'DEMO (localStorage only)' : `LIVE Supabase (${supabaseHost || 'invalid URL'})`)
+  if (isConfigured) {
+    console.info('[ASR LIVE] Connected to Supabase:', supabaseHost)
+  } else {
+    console.error('[ASR LIVE] Supabase is NOT configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (or VITE_SUPABASE_ANON_KEY) in Netlify / .env.local and rebuild.')
+  }
 }
 async function connect() {
   try {
@@ -156,11 +160,6 @@ async function rasterizePhoto(file, maxEdge) {
   } finally {
     URL.revokeObjectURL(url)
   }
-}
-
-export async function demoPhoto(file) {
-  const canvas = await rasterizePhoto(file, 820)
-  return canvas.toDataURL('image/jpeg', 0.77)
 }
 
 async function upload(file, businessId, directory) {

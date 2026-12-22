@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ImagePlus, MapPin, Plus, Trash2 } from 'lucide-react'
 import { useLanguage } from '../lib/language'
 import { isValidPhoto } from '../lib/api'
-import { createHours, dayKeys, localValue, parseGoogleMapsUrl, SAMPLE_PHONE } from '../lib/domain'
+import { createHours, dayKeys, localValue, parseGoogleMapsUrl } from '../lib/domain'
 import { Modal, Notice, Pending } from './Shell'
 import { ListingImage } from './ListingCard'
 
@@ -95,7 +95,7 @@ function MenuEditor({ business, api, run, busy }) {
   </section>
 }
 
-export default function BusinessEditor({ business, categories, initialVillage, onClose, onSaved, api, run, busy, fault, isDemo, administrator }) {
+export default function BusinessEditor({ business, categories, initialVillage, onClose, onSaved, api, run, busy, fault, administrator }) {
   const { t, language } = useLanguage()
   const [draft, setDraft] = useState(() => {
     const base = Object.fromEntries(Object.entries(blankDraft).map(([key, value]) => [key, business?.[key] ?? value]))
@@ -173,7 +173,7 @@ export default function BusinessEditor({ business, categories, initialVillage, o
     if (hasLatitude !== hasLongitude) { setError('invalidCoordinates'); return }
     const mapsCheck = parseGoogleMapsUrl(draft.google_maps_url)
     if (!mapsCheck.valid) { setError('invalidMapsUrl'); return }
-    if (!isDemo && (!/^\+?[0-9][0-9 ()-]{6,24}$/.test(draft.phone.trim()) || !/^\d{7,15}$/.test(draft.phone.replace(/\D/g, '')))) {
+    if (!/^\+?[0-9][0-9 ()-]{6,24}$/.test(draft.phone.trim()) || !/^\d{7,15}$/.test(draft.phone.replace(/\D/g, ''))) {
       setError('invalidPhone')
       return
     }
@@ -190,7 +190,7 @@ export default function BusinessEditor({ business, categories, initialVillage, o
       name: draft.name.trim(), address: draft.address.trim(), mandal: draft.mandal.trim(), village: draft.village.trim(),
       district: draft.district.trim() || 'Alluri Sitharama Raju',
       google_maps_url: mapsCheck.url,
-      phone: isDemo ? '' : draft.phone.trim(),
+      phone: draft.phone.trim(),
       latitude: hasLatitude ? Number(draft.latitude) : mapsCheck.latitude,
       longitude: hasLongitude ? Number(draft.longitude) : mapsCheck.longitude,
     }
@@ -229,9 +229,8 @@ export default function BusinessEditor({ business, categories, initialVillage, o
           {categories.filter((entry) => entry.active || entry.id === business?.category_id)
             .map((entry) => <option key={entry.id} value={entry.id}>{localValue(entry, 'name', language)}</option>)}
         </select></label>
-        {!isDemo ? <label>{t('phone')}<input type="tel" value={draft.phone} maxLength={25} required
+        <label>{t('phone')}<input type="tel" value={draft.phone} maxLength={25} required
           onChange={(event) => setField('phone', event.target.value)} /><small>{t('phoneHint')}</small></label>
-          : <label>{t('samplePhone')}<input value={SAMPLE_PHONE} readOnly /></label>}
         {field('address', 'address', { required: true, maxLength: 260 })}
         {field('address_te', 'addressTe', { maxLength: 300, lang: 'te' })}
         {field('mandal', 'mandal', { required: true, maxLength: 100 })}

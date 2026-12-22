@@ -2,17 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CheckCircle2, ImagePlus, MapPin, ShieldCheck, Store, Trash2 } from 'lucide-react'
 import { isValidPhoto, onlineApi } from '../lib/api'
-import { demoManagement } from '../lib/demoOwner'
 import { useDirectory } from '../lib/directory'
 import { localValue, validateOwnerRegistration } from '../lib/domain'
 import { useLanguage } from '../lib/language'
-import { DemoNotice, Notice, SignOutButton, ConnectionBadge } from '../components/Shell'
+import { Notice, SignOutButton, ConnectionBadge } from '../components/Shell'
 
 const imageTypes = 'image/jpeg,image/png,image/webp'
 
 export default function Register() {
   const { t, language } = useLanguage()
-  const { categories, isDemo, updateDemo, user, profile, refreshProfile, refreshDirectory } = useDirectory()
+  const { categories, isConfigured, user, profile, refreshProfile, refreshDirectory } = useDirectory()
   const [fields, setFields] = useState({
     ownerName: '',
     mobile: '',
@@ -40,7 +39,7 @@ export default function Register() {
     for (const url of previewUrlsRef.current) URL.revokeObjectURL(url)
   }, [])
 
-  const useExistingSession = !isDemo && Boolean(user) && profile?.role === 'PUBLIC_USER'
+  const useExistingSession = Boolean(user) && profile?.role === 'PUBLIC_USER'
 
   useEffect(() => {
     if (!useExistingSession || !user) return
@@ -125,17 +124,13 @@ export default function Register() {
           closes_at: fields.closesAt || '20:00',
         },
       }
-      const api = isDemo ? demoManagement(updateDemo) : onlineApi
-      const result = await api.registerShopOwnerAccount(payload)
+      const result = await onlineApi.registerShopOwnerAccount(payload)
       console.info('[ASR LIVE] Registration submit completed:', {
-        mode: isDemo ? 'demo' : 'live',
         shopName: payload.shop.name,
         village: payload.shop.village,
         needsConfirmation: Boolean(result?.needsConfirmation),
       })
-      if (!isDemo) {
-        await Promise.all([refreshProfile(), refreshDirectory()])
-      }
+      await Promise.all([refreshProfile(), refreshDirectory()])
       setSubmitted({
         shopName: payload.shop.name,
         village: payload.shop.village,
@@ -164,7 +159,6 @@ export default function Register() {
         <span className="status-pill status-pending"><span className="status-dot" aria-hidden="true" />{t('statusPendingLabel')}</span>
         <h1>{submitted.shopName}</h1>
         <ConnectionBadge />
-        {isDemo && <DemoNotice portal />}
         <Notice>
           <strong>{t('registrationSubmittedMessage')}</strong>
           {submitted.needsConfirmation && <p>{t(submitted.photosPendingSignIn ? 'photosAfterConfirmHint' : 'checkEmail')}</p>}
@@ -178,7 +172,7 @@ export default function Register() {
     </main>
   }
 
-  if (!isDemo && user && profile?.role === 'SHOP_OWNER') {
+  if (user && profile?.role === 'SHOP_OWNER') {
     return <main id="main" className="container internal-page auth-page">
       <div className="auth-card">
         <span className="auth-icon"><Store size={29} /></span>
@@ -207,8 +201,8 @@ export default function Register() {
           <p className="muted">{t('ownerRegisterSubtitle')}</p>
         </div>
       </div>
-      {isDemo && <DemoNotice portal />}
       <ConnectionBadge />
+      {!isConfigured && <Notice error>{t('setupError')}</Notice>}
       {useExistingSession && <Notice><strong>{t('signedInRegisterAs')}:</strong> {user.email}</Notice>}
       <form className="form-stack register-form" onSubmit={handleSubmit}>
         <div className="form-grid">
@@ -300,7 +294,7 @@ export default function Register() {
         {(error || errorText) && <Notice error>{errorText || t(error)}</Notice>}
 
         <div className="register-actions">
-          <button className="button button-primary register-submit" type="submit" disabled={busy}>
+          <button className="button button-primary register-submit" type="submit" disabled={busy || !isConfigured}>
             <ShieldCheck size={17} />{t(busy ? 'loading' : 'registerButton')}
           </button>
           <Link className="text-button" to="/owner">{t('alreadyRegisteredSignIn')}</Link>

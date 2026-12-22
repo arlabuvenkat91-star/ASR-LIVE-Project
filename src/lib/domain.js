@@ -1,5 +1,4 @@
 export const TIME_ZONE = 'Asia/Kolkata'
-export const SAMPLE_PHONE = '+91 ••••• •••••'
 export const DISTRICT_CENTER = [18.12, 82.67]
 export const STATUS_MAX_AGE_MS = 4 * 60 * 60 * 1000
 export const MEDICAL_CATEGORY = 'medical'
@@ -91,14 +90,14 @@ export function availability(business, now, trustworthy = true) {
   const status = business.status
   if (!trustworthy || !statuses.includes(status?.code)) return 'unconfirmed'
   const reported = Date.parse(status.reported_at)
-  const verified = business.demo ? reported : Date.parse(business.verified_at)
+  const verified = Date.parse(business.verified_at)
   if (!(verified <= reported && reported <= now && now < statusExpiresAt(business))) return 'unconfirmed'
   return status.code
 }
 
 export function statusExpiresAt(business) {
   const deadline = Date.parse(business.status?.reported_at) + STATUS_MAX_AGE_MS
-  return business.demo ? deadline : Math.min(deadline, Date.parse(business.status?.expires_at))
+  return Math.min(deadline, Date.parse(business.status?.expires_at))
 }
 
 export function businessUpdate(business) {
@@ -125,8 +124,8 @@ export function computeTrustScore(business, now, trustworthy = true, options = {
   }
 
   // Identity verification (0–30)
-  const verified = Boolean(business.verified_at) || Boolean(business.demo && statusCode !== 'unconfirmed')
-  const identity = business.verified_at ? 30 : (business.demo && statusCode !== 'unconfirmed' ? 26 : 10)
+  const verified = Boolean(business.verified_at)
+  const identity = business.verified_at ? 30 : 10
 
   // Profile & schedule completeness (0–20)
   const hasHours = Array.isArray(business.hours) && business.hours.length >= 7

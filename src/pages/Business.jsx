@@ -4,8 +4,8 @@ import { Check, Clock3, Copy, Flag, Mail, MapPin, Phone, Share2, Star, Utensils 
 import { useLanguage } from '../lib/language'
 import { useDirectory } from '../lib/directory'
 import { onlineApi } from '../lib/api'
-import { availability, dayKeys, fullTimestamp, hasPoint, hoursLabel, indiaWeekday, localValue, SAMPLE_PHONE, statusLabels } from '../lib/domain'
-import { DemoNotice, DirectoryNotice, Empty, Modal, Notice, Pending } from '../components/Shell'
+import { availability, dayKeys, fullTimestamp, hasPoint, hoursLabel, indiaWeekday, localValue, statusLabels } from '../lib/domain'
+import { DirectoryNotice, Empty, Modal, Notice, Pending } from '../components/Shell'
 import { ListingActions, ListingImage, SavedButton, StatusPill, TrustGauge, UpdatedTime, Verification } from '../components/ListingCard'
 
 const LeafletMap = lazy(() => import('../components/LeafletMap'))
@@ -16,11 +16,11 @@ const messages = { enquiry: 'enquirySaved', report: 'reportSaved', review: 'revi
 
 function CustomerAction({ kind, business, onClose, onSaved }) {
   const { t } = useLanguage()
-  const { user, isDemo, online, updateDemo } = useDirectory()
+  const { user, online } = useDirectory()
   const [failure, setFailure] = useState('')
   const [busy, setBusy] = useState(false)
-  const needsAccount = !isDemo && !user
-  const offline = !isDemo && !online
+  const needsAccount = !user
+  const offline = !online
 
   async function submit(event) {
     event.preventDefault()
@@ -29,21 +29,8 @@ function CustomerAction({ kind, business, onClose, onSaved }) {
     setBusy(true)
     setFailure('')
     try {
-      if (isDemo) {
-        const item = {
-          id: crypto.randomUUID(), business_id: business.id,
-          created_at: new Date().toISOString(), message: fields.message,
-        }
-        updateDemo((state) => {
-          if (kind === 'report') return { ...state, reports: [{ ...item, status: 'open', reason: fields.reason }, ...state.reports] }
-          if (kind === 'enquiry') return { ...state, enquiries: [{ ...item, status: 'new', reply_email: 'demo@example.invalid' }, ...state.enquiries] }
-          const review = { ...item, rating: Number(fields.rating), body: fields.message }
-          return { ...state, reviews: [review, ...state.reviews.filter((entry) => entry.business_id !== business.id)] }
-        })
-      } else {
-        const tasks = { report: onlineApi.sendReport, enquiry: onlineApi.sendEnquiry, review: onlineApi.sendReview }
-        await tasks[kind](business.id, fields)
-      }
+      const tasks = { report: onlineApi.sendReport, enquiry: onlineApi.sendEnquiry, review: onlineApi.sendReview }
+      await tasks[kind](business.id, fields)
       onSaved(kind)
     } catch (error) {
       setFailure(kind === 'report' && error?.code === '23505' ? 'reportAlreadyOpen' : 'genericError')
@@ -57,7 +44,6 @@ function CustomerAction({ kind, business, onClose, onSaved }) {
     {needsAccount ? !offline && <Link className="button button-primary" to={'/account?return=' +
       encodeURIComponent('/business/' + business.id + '?action=' + kind)}>{t('useAccount')}</Link>
       : <form className="form-stack" onSubmit={submit}>
-        {isDemo && <p className="muted">{t('demoPortalHint')}</p>}
         {kind === 'report' && <>
           <label>{t('reason')}<select name="reason" defaultValue="" required>
             <option value="" disabled>{t('chooseReason')}</option>
@@ -74,7 +60,7 @@ function CustomerAction({ kind, business, onClose, onSaved }) {
           {[5, 4, 3, 2, 1].map((rating) => <option value={rating} key={rating}>{rating} / 5</option>)}
         </select></label>}
         {kind === 'enquiry' && <label>{t('replyEmail')}<input type="email" name="reply_email" maxLength={254} required
-          readOnly={isDemo} defaultValue={isDemo ? 'demo@example.invalid' : user?.email || ''} /><small>{t('replyHint')}</small></label>}
+          defaultValue={user?.email || ''} /><small>{t('replyHint')}</small></label>}
         <label>{t(kind === 'review' ? 'review' : 'message')}<textarea name="message" rows={4} maxLength={kind === 'enquiry' ? 1500 : 1000}
           required={kind !== 'report'} /></label>
         {failure && <Notice error>{t(failure)}</Notice>}
@@ -108,10 +94,8 @@ function MenuSection({ business, showMedia }) {
 
 function Reviews({ business, refreshKey, onWrite }) {
   const { t, language } = useLanguage()
-  const { demoData, isDemo } = useDirectory()
   const [loaded, setLoaded] = useState({ id: null, entries: [], error: false })
   useEffect(() => {
-    if (isDemo) return undefined
     let live = true
     void onlineApi.loadReviews(business.id).then((entries) => {
       if (live) setLoaded({ id: business.id, entries, error: false })
@@ -119,9 +103,8 @@ function Reviews({ business, refreshKey, onWrite }) {
       if (live) setLoaded({ id: business.id, entries: [], error: true })
     })
     return () => { live = false }
-  }, [business.id, isDemo, refreshKey])
-  const entries = isDemo ? demoData.reviews.filter((review) => review.business_id === business.id) :
-    loaded.id === business.id ? loaded.entries : []
+  }, [business.id, refreshKey])
+  const entries = loaded.id === business.id ? loaded.entries : []
   return <section className="detail-panel">
     <div className="panel-heading"><h2><Star size={21} />{t('reviews')}</h2>
       <button className="button button-outline" type="button" onClick={onWrite}>{t('writeReview')}</button></div>
@@ -163,7 +146,6 @@ function BusinessContent({ business }) {
   return <main className="container internal-page business-page" id="main">
     <Link className="text-button crumb" to="/">{t('backDirectory')}</Link>
     <DirectoryNotice />
-    {business.demo && <DemoNotice />}
     <div className={'detail-top' + (showMedia ? '' : ' detail-top-compact')}>
       {showMedia && <div className="detail-gallery">
         <div className="detail-image">
@@ -178,10 +160,10 @@ function BusinessContent({ business }) {
         <div className="card-kicker"><span className="card-category">{localValue(category, 'name', language) || t('other')}</span><Verification business={business} /></div>
         <div className="detail-title"><h1>{name}</h1>{!showMedia && <SavedButton business={business} />}</div>
         <p className="detail-address"><MapPin size={19} />{[address, village, mandal !== village && mandal, business.district && business.district !== mandal && business.district, t('region')].filter(Boolean).join(', ')}</p>
-        <p className="detail-address"><Phone size={18} />{business.demo ? SAMPLE_PHONE : business.phone || t('phoneUnavailable')}</p>
+        <p className="detail-address"><Phone size={18} />{business.phone || t('phoneUnavailable')}</p>
         <div className="detail-status">
-          <div><StatusPill code={code} demo={business.demo} /><UpdatedTime business={business} exact /></div>
-          {!business.demo && <p>{t(code === 'unconfirmed' ? 'statusUnknownNote' : 'statusOwnerNote')}</p>}
+          <div><StatusPill code={code} /><UpdatedTime business={business} exact /></div>
+          <p>{t(code === 'unconfirmed' ? 'statusUnknownNote' : 'statusOwnerNote')}</p>
         </div>
         <ListingActions business={business} />
         <div className="detail-secondary-actions">
@@ -203,7 +185,7 @@ function BusinessContent({ business }) {
         {localValue(business, 'description', language) && <section className="detail-panel"><h2>{t('aboutBusiness')}</h2>
           <p className="preserve-lines muted">{localValue(business, 'description', language)}</p></section>}
         {hasMenu && <MenuSection business={business} showMedia={showMedia} />}
-        {(online || business.demo) && <Reviews business={business} refreshKey={reviewVersion} onWrite={() => setDialog('review')} />}
+        {online && <Reviews business={business} refreshKey={reviewVersion} onWrite={() => setDialog('review')} />}
       </div>
       <div className="detail-stack">
         <TrustGauge business={business} />
@@ -214,7 +196,6 @@ function BusinessContent({ business }) {
           </div>)}</dl>
         </section>
         {showMedia && hasPoint(business) && <section className="detail-panel map-panel"><h2><MapPin size={21} />{t('location')}</h2>
-          {business.demo && <p className="muted">{t('sampleLocationHint')}</p>}
           <Suspense fallback={<Pending compact />}><LeafletMap businesses={[business]} origin={origin} compact /></Suspense>
         </section>}
       </div>

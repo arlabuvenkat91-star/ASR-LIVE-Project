@@ -120,9 +120,9 @@ export function Notice({ children, error = false }) {
 
 export function DirectoryNotice() {
   const { t } = useLanguage()
-  const { error, online, hasCatalog, isDemo, trustworthy, refreshDirectory } = useDirectory()
+  const { error, online, hasCatalog, trustworthy, refreshDirectory } = useDirectory()
   let message = error
-  if (!online) message = hasCatalog || isDemo ? 'offlineDirectory' : 'offlineFirstLoad'
+  if (!online) message = hasCatalog ? 'offlineDirectory' : 'offlineFirstLoad'
   else if (hasCatalog && !trustworthy) message = 'cachedDirectory'
   if (!message) return null
 
@@ -148,11 +148,11 @@ export function SignOutButton() {
 
 export function ConnectionBadge() {
   const { t } = useLanguage()
-  const { isDemo } = useDirectory()
-  if (isDemo) {
-    return <span className="status-pill status-pending connection-badge" title={t('demoCrossDeviceHint')}>
+  const { isConfigured } = useDirectory()
+  if (!isConfigured) {
+    return <span className="status-pill status-closed connection-badge" title={t('setupError')}>
       <span className="status-dot" aria-hidden="true" />
-      {t('demoSingleDeviceBadge')}
+      {t('dbNotConnectedBadge')}
     </span>
   }
   if (!supabaseHost) return null
@@ -160,16 +160,6 @@ export function ConnectionBadge() {
     <span className="status-dot" aria-hidden="true" />
     {t('liveDbConnected')} · {supabaseHost}
   </span>
-}
-
-export function DemoNotice({ portal = false }) {
-  const { t } = useLanguage()
-  const { isDemo } = useDirectory()
-  if (!isDemo) return null
-  return <Notice><strong>{t('demoDirectory')}</strong>
-    <p>{t(portal ? 'demoPortalHint' : 'demoDescription')}</p>
-    {portal && <p className="demo-cross-device">{t('demoCrossDeviceHint')}</p>}
-  </Notice>
 }
 
 export function Empty({ title, hint, children, icon: Icon = Store }) {

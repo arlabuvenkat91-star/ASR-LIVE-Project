@@ -1,21 +1,20 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { Heart, ShieldCheck, Store, UserRound } from 'lucide-react'
 import { useDirectory } from '../lib/directory'
 import { useLanguage } from '../lib/language'
 import { supabase, unwrap } from '../lib/api'
-import { ConnectionBadge, DemoNotice, Notice, Pending, SignOutButton } from '../components/Shell'
+import { ConnectionBadge, Notice, Pending, SignOutButton } from '../components/Shell'
 import Dashboard from './Dashboard'
 
 const configuration = {
-  admin: { title: 'adminSignIn', intro: 'adminIntro', demo: 'continueAdminDemo', icon: ShieldCheck },
-  owner: { title: 'ownerSignIn', intro: 'ownerIntro', register: 'ownerRegister', demo: 'continueOwnerDemo', icon: Store },
-  account: { title: 'accountSignIn', intro: 'accountIntro', register: 'customerRegister', demo: 'continueCustomerDemo', icon: UserRound },
+  admin: { title: 'adminSignIn', intro: 'adminIntro', icon: ShieldCheck },
+  owner: { title: 'ownerSignIn', intro: 'ownerIntro', register: 'ownerRegister', icon: Store },
+  account: { title: 'accountSignIn', intro: 'accountIntro', register: 'customerRegister', icon: UserRound },
 }
 
-function AuthCard({ type, returnTo }) {
+function AuthCard({ type }) {
   const { t } = useLanguage()
-  const { isDemo, openDemo } = useDirectory()
   const [mode, setMode] = useState('signin')
   const [info, setInfo] = useState('')
   const [error, setError] = useState('')
@@ -24,7 +23,6 @@ function AuthCard({ type, returnTo }) {
   const Icon = config.icon
   const register = mode === 'register'
   const reset = mode === 'reset'
-  const navigate = useNavigate()
   const location = useLocation()
 
   function changeMode(next) {
@@ -66,16 +64,7 @@ function AuthCard({ type, returnTo }) {
     <h1>{t(reset ? 'resetPassword' : register ? config.register : config.title)}</h1>
     <p className="auth-intro">{t(config.intro)}</p>
     <ConnectionBadge />
-    {isDemo ? <>
-      <DemoNotice portal />
-      <button className="button button-primary auth-submit" type="button" onClick={() => {
-        openDemo(type)
-        if (returnTo) navigate(returnTo, { replace: true })
-      }}>{t(config.demo)}</button>
-      {type === 'owner' && <div className="auth-alternates">
-        <Link className="text-button" to="/register">{t('goToRegisterPage')}</Link>
-      </div>}
-    </> : !supabase ? <Notice error>{t('setupError')}</Notice> : <>
+    {!supabase ? <Notice error>{t('setupError')}</Notice> : <>
       {info && <Notice>{t(info)}</Notice>}
       <form className="form-stack" onSubmit={submit} key={mode}>
         {register && <label>{t('name')}<input name="name" autoComplete="name" maxLength={100} required /></label>}
@@ -130,11 +119,11 @@ function RecoveryCard() {
 
 function CustomerAccount() {
   const { t } = useLanguage()
-  const { user, isDemo } = useDirectory()
+  const { user } = useDirectory()
   return <div className="auth-card">
     <span className="auth-icon"><UserRound size={29} strokeWidth={1.6} /></span>
     <h1>{t('account')}</h1>
-    <p className="auth-intro">{isDemo ? t('demoDirectory') : user.email}</p>
+    <p className="auth-intro">{user.email}</p>
     <div className="account-actions"><Link className="button button-primary" to="/?status=saved#directory"><Heart size={16} />
       {t('viewSaved')}</Link><SignOutButton /></div>
   </div>
@@ -142,17 +131,17 @@ function CustomerAccount() {
 
 export default function Portal({ type }) {
   const { t } = useLanguage()
-  const { isDemo, demoRole, user, profile, authReady, recovery } = useDirectory()
+  const { user, profile, authReady, recovery } = useDirectory()
   const [adminCheck, setAdminCheck] = useState(null)
   const [adminAttempt, setAdminAttempt] = useState(0)
   const { search } = useLocation()
   const candidate = new URLSearchParams(search).get('return')
   const returnTo = type === 'account' && /^\/business\/[A-Za-z0-9-]+(?:\?action=(enquiry|report|review))?$/.test(candidate || '') ? candidate : null
-  const hasSession = isDemo ? demoRole === type : Boolean(user)
-  const checkUser = !isDemo && type === 'admin' ? user?.id : undefined
+  const hasSession = Boolean(user)
+  const checkUser = type === 'admin' ? user?.id : undefined
   const currentCheck = adminCheck?.id === checkUser && adminCheck?.attempt === adminAttempt ? adminCheck : null
   const isCheckingAdmin = Boolean(checkUser && !currentCheck)
-  const ownerDenied = type === 'owner' && !isDemo && Boolean(user) && profile?.role === 'PUBLIC_USER'
+  const ownerDenied = type === 'owner' && Boolean(user) && profile?.role === 'PUBLIC_USER'
   if (ownerDenied) {
     console.warn('[ASR LIVE] Owner route denied: signed-in account has PUBLIC_USER role', { userId: user?.id })
   }
@@ -180,12 +169,12 @@ export default function Portal({ type }) {
 
   if (authReady && hasSession && returnTo && !recovery) return <Navigate to={returnTo} replace />
   if (authReady && hasSession && !recovery && type !== 'account' && !isCheckingAdmin &&
-    (type !== 'admin' || isDemo || currentCheck?.allowed) && !ownerDenied) {
-    return <Dashboard key={type + (user?.id || demoRole)} type={type} />
+    (type !== 'admin' || currentCheck?.allowed) && !ownerDenied) {
+    return <Dashboard key={type + user.id} type={type} />
   }
   return <main className="container internal-page auth-page" id="main">
     {!authReady || isCheckingAdmin ? <Pending /> : recovery ? <RecoveryCard /> : !hasSession
-      ? <AuthCard type={type} returnTo={returnTo} /> : ownerDenied
+      ? <AuthCard type={type} /> : ownerDenied
         ? <div className="auth-card"><h1>{t('ownerPortal')}</h1>
           <Notice error>{t('ownerDenied')}</Notice>
           <div className="account-actions">

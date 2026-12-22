@@ -7,13 +7,12 @@ import {
 import { useDirectory } from '../lib/directory'
 import { useLanguage } from '../lib/language'
 import { managedBusinesses, onlineApi, supabase } from '../lib/api'
-import { demoManagement } from '../lib/demoOwner'
 import {
   availability, baseCategories, categoryPalette, createHours, directoryAreas,
   fullTimestamp, indiaWeekday, localValue, matchesArea, statuses, statusLabels,
 } from '../lib/domain'
 import { categoryIcons } from '../components/icons'
-import { ConnectionBadge, DemoNotice, Empty, Modal, Notice, Pending, SignOutButton } from '../components/Shell'
+import { ConnectionBadge, Empty, Modal, Notice, Pending, SignOutButton } from '../components/Shell'
 import { ListingImage, StatusPill, UpdatedTime } from '../components/ListingCard'
 import BusinessEditor from '../components/BusinessEditor'
 
@@ -185,7 +184,7 @@ function DashboardListing({ business, administrator, busy, onEdit, onRemove, mod
         <p>{[localValue(category, 'name', language), localValue(business, 'village', language), business.district].filter(Boolean).join(' · ')}</p>
         <div className="dashboard-tags">
           <RequestStatusBadge status={business.moderation} />
-          {business.demo ? <span className="demo-chip">{t('demo')}</span> : business.verified_at &&
+          {business.verified_at &&
             <span className="verification verified"><BadgeCheck size={16} />{t('verified')}</span>}
         </div>
       </div>
@@ -233,7 +232,7 @@ function DashboardListing({ business, administrator, busy, onEdit, onRemove, mod
       <div className="owner-report-row">
         <div className="owner-current-readout">
           <span className="owner-one-tap-title">{t('todaysBusinessStatus')}</span>
-          <StatusPill code={publicStatus} demo={business.demo} />
+          <StatusPill code={publicStatus} />
           <small className="muted">{t('lastUpdatedTimeLabel')}: <UpdatedTime business={business} exact /></small>
         </div>
         <OwnerStatus key={business.status?.reported_at || business.id} business={business} busy={busy} onSave={onStatus} />
@@ -246,7 +245,7 @@ function DashboardListing({ business, administrator, busy, onEdit, onRemove, mod
           {copied ? <Check size={15} /> : <Copy size={15} />}{t(copied ? 'copiedLink' : 'copyShopLink')}
         </button>
       </div>
-      {!business.demo && <p className="muted status-note">{t('ownerStatusHint')}</p>}
+      <p className="muted status-note">{t('ownerStatusHint')}</p>
     </>}
   </article>
 }
@@ -430,10 +429,10 @@ function StatusMonitor({ businesses }) {
         <tbody>{businesses.map((business) => {
           const record = business.status
           return <tr key={business.id}>
-            <th scope="row">{localValue(business, 'name', language)} {business.demo && <span className="demo-chip">{t('demo')}</span>}</th>
+            <th scope="row">{localValue(business, 'name', language)}</th>
             <td><RequestStatusBadge status={business.moderation} /></td>
-            <td><StatusPill code={record?.code || 'unconfirmed'} demo={business.demo} /></td>
-            <td>{business.moderation === 'approved' ? <StatusPill code={availability(business, now, trustworthy)} demo={business.demo} /> : '—'}</td>
+            <td><StatusPill code={record?.code || 'unconfirmed'} /></td>
+            <td>{business.moderation === 'approved' ? <StatusPill code={availability(business, now, trustworthy)} /> : '—'}</td>
             <td>{fullTimestamp(record?.reported_at, language) || t('noUpdate')}</td>
           </tr>
         })}</tbody>
@@ -446,7 +445,7 @@ export default function Dashboard({ type }) {
   const administrator = type === 'admin'
   const { t, locale, language } = useLanguage()
   const {
-    isDemo, demoData, updateDemo, user, profile, refreshProfile, categories, categoryMap,
+    user, profile, refreshProfile, categories, categoryMap,
     refreshDirectory, businesses: catalogBusinesses,
   } = useDirectory()
   const { search } = useLocation()
@@ -462,7 +461,7 @@ export default function Dashboard({ type }) {
     profiles: emptyRows,
     notifications: emptyRows,
     statusHistory: emptyRows,
-    loading: !isDemo,
+    loading: true,
     error: false,
     schemaError: '',
   })
@@ -479,10 +478,10 @@ export default function Dashboard({ type }) {
   const [message, setMessage] = useState('')
   const active = useRef(false)
   const loadSequence = useRef(0)
-  const api = useMemo(() => isDemo ? demoManagement(updateDemo) : onlineApi, [isDemo, updateDemo])
+  const api = onlineApi
 
   const reload = useCallback(async () => {
-    if (isDemo || !user) return
+    if (!user || !supabase) return
     const sequence = ++loadSequence.current
     try {
       const [businesses, messages, reqRes, profilesRes, notifRes] = await Promise.all([
@@ -522,10 +521,10 @@ export default function Dashboard({ type }) {
       console.error('[ASR LIVE] Dashboard reload failed:', { code: err?.code, message: err?.message })
       if (sequence === loadSequence.current) setOnlineRows((rows) => ({ ...rows, loading: false, error: true }))
     }
-  }, [isDemo, user, administrator])
+  }, [user, administrator])
 
   useEffect(() => {
-    if (isDemo || !supabase || !user?.id) return undefined
+    if (!supabase || !user?.id) return undefined
     let timer
     let activeChannel = true
     const triggerReload = (payload) => {
@@ -578,7 +577,7 @@ export default function Dashboard({ type }) {
       document.removeEventListener('visibilitychange', onVisible)
       void supabase.removeChannel(channel)
     }
-  }, [isDemo, type, user?.id, administrator, reload, refreshProfile])
+  }, [type, user?.id, administrator, reload, refreshProfile])
 
   async function run(task, success = 'savedMessage') {
     if (active.current) return false
@@ -588,7 +587,7 @@ export default function Dashboard({ type }) {
     setMessage('')
     try {
       await task()
-      if (!isDemo) await Promise.all([reload(), refreshDirectory(), refreshProfile()])
+      await Promise.all([reload(), refreshDirectory(), refreshProfile()])
       if (success) setMessage(success)
       return true
     } catch {
@@ -605,14 +604,10 @@ export default function Dashboard({ type }) {
     setEditor(selected)
   }
 
-  const businesses = isDemo
-    ? demoData.businesses.filter((item) => administrator || item.owner_id === 'demo-owner')
-    : onlineRows.businesses
-  const messages = isDemo ? (administrator ? demoData.reports : demoData.enquiries) : onlineRows.messages
-  const rawRequests = isDemo
-    ? (demoData.registrationRequests || []).filter((item) => administrator || item.user_id === 'demo-owner')
-    : onlineRows.requests
-  const allProfiles = isDemo ? (demoData.profiles || []) : onlineRows.profiles
+  const businesses = onlineRows.businesses
+  const messages = onlineRows.messages
+  const rawRequests = onlineRows.requests
+  const allProfiles = onlineRows.profiles
   const profileMap = new Map(allProfiles.map((p) => [p.id, p]))
   const requestShopIds = new Set(rawRequests.map((r) => r.shop_id))
   const fallbackRequests = administrator
@@ -641,12 +636,8 @@ export default function Dashboard({ type }) {
       })
     : emptyRows
   const requests = [...rawRequests, ...fallbackRequests]
-  const notifications = isDemo
-    ? (demoData.notifications || []).filter((item) => administrator ? item.recipient_role === 'ADMIN' : item.recipient_id === 'demo-owner')
-    : onlineRows.notifications
-  const statusHistory = isDemo
-    ? (demoData.statusHistory || []).filter((entry) => businesses.some((b) => b.id === entry.shop_id))
-    : onlineRows.statusHistory
+  const notifications = onlineRows.notifications
+  const statusHistory = onlineRows.statusHistory
 
   const ownIds = new Set(businesses.map((item) => item.id))
   const inbox = administrator ? messages : messages.filter((item) => ownIds.has(item.business_id))
@@ -664,9 +655,7 @@ export default function Dashboard({ type }) {
   )
   const activeShopsCount = businesses.filter((b) => b.moderation === 'approved').length
 
-  const ownerProfile = isDemo
-    ? (demoData.profiles || []).find((p) => p.id === 'demo-owner')
-    : profile
+  const ownerProfile = profile
   const latestRequest = requests[0] || null
   const approvedOwnerShops = businesses.filter((b) => b.moderation === 'approved')
   const ownerAccountStatus = ownerProfile?.account_status
@@ -687,7 +676,7 @@ export default function Dashboard({ type }) {
   ]
 
   const pendingCount = pendingReqCount || businesses.filter((business) => business.moderation === 'pending').length
-  const areaOptions = useMemo(() => directoryAreas(isDemo ? demoData.businesses : [...businesses, ...catalogBusinesses]), [isDemo, demoData, businesses, catalogBusinesses])
+  const areaOptions = useMemo(() => directoryAreas([...businesses, ...catalogBusinesses]), [businesses, catalogBusinesses])
   const selectedVillage = areaOptions.find((entry) => entry.id === villageFilter) || null
   const listings = businesses
     .filter((item) => (filter === 'all' || item.moderation === filter) && matchesArea(item, villageFilter))
@@ -786,32 +775,26 @@ export default function Dashboard({ type }) {
         </div>
       </div>
       <div className="account-actions">
-        {!isDemo && (
-          <button type="button" className="button button-outline" disabled={busy} onClick={() => { void reload(); void refreshProfile() }}>
-            {t('refresh')}
-          </button>
-        )}
+        <button type="button" className="button button-outline" disabled={busy} onClick={() => { void reload(); void refreshProfile() }}>
+          {t('refresh')}
+        </button>
         <SignOutButton />
       </div>
     </div>
 
-    {isDemo && <DemoNotice portal />}
     <div className="dashboard-connection-row">
       <ConnectionBadge />
-      {!isDemo && (
-        <span className={'status-pill ' + (realtimeState.status === 'SUBSCRIBED' ? 'status-open'
-          : realtimeState.status === 'CHANNEL_ERROR' || realtimeState.status === 'TIMED_OUT' ? 'status-pending' : 'status-rejected')}>
-          <span className="status-dot" aria-hidden="true" />
-          {t(realtimeState.status === 'SUBSCRIBED' ? 'realtimeSubscribed'
-            : realtimeState.status === 'CHANNEL_ERROR' || realtimeState.status === 'TIMED_OUT' ? 'realtimeErrorHint' : 'realtimeConnecting')}
-        </span>
-      )}
+      <span className={'status-pill ' + (realtimeState.status === 'SUBSCRIBED' ? 'status-open'
+        : realtimeState.status === 'CHANNEL_ERROR' || realtimeState.status === 'TIMED_OUT' ? 'status-pending' : 'status-rejected')}>
+        <span className="status-dot" aria-hidden="true" />
+        {t(realtimeState.status === 'SUBSCRIBED' ? 'realtimeSubscribed'
+          : realtimeState.status === 'CHANNEL_ERROR' || realtimeState.status === 'TIMED_OUT' ? 'realtimeErrorHint' : 'realtimeConnecting')}
+      </span>
     </div>
-    {!isDemo && (realtimeState.status === 'CHANNEL_ERROR' || realtimeState.status === 'TIMED_OUT') && (
+    {(realtimeState.status === 'CHANNEL_ERROR' || realtimeState.status === 'TIMED_OUT') && (
       <Notice error>{t('realtimeErrorHint')}{realtimeState.error ? ` (${realtimeState.error})` : ''}</Notice>
     )}
-    {isDemo && administrator && <p className="muted demo-moderation-note">{t('demoModeration')} {t('demoCrossDeviceHint')}</p>}
-    {!isDemo && !administrator && profile?.role === 'ADMIN' && (
+    {!administrator && profile?.role === 'ADMIN' && (
       <Notice>
         <strong>{t('adminPortal')}:</strong> <Link className="text-button" to="/admin">{t('goToAdminPortal')}</Link>
       </Notice>
@@ -881,9 +864,9 @@ export default function Dashboard({ type }) {
             <RequestStatusBadge status={ownerAccountStatus} />
           </div>
           <div className="owner-profile-grid">
-            <div><span className="muted">{t('ownerFullName')}</span><strong>{ownerProfile?.display_name || user?.email || 'Demo Shop Owner'}</strong></div>
+            <div><span className="muted">{t('ownerFullName')}</span><strong>{ownerProfile?.display_name || user?.email}</strong></div>
             <div><span className="muted">{t('mobileNumber')}</span><strong>{ownerProfile?.mobile || businesses[0]?.phone || '—'}</strong></div>
-            <div><span className="muted">{t('email')}</span><strong>{user?.email || 'demo-owner@asrlive.local'}</strong></div>
+            <div><span className="muted">{t('email')}</span><strong>{user?.email}</strong></div>
             <div><span className="muted">{t('activeShops')}</span><strong>{number.format(approvedOwnerShops.length)}</strong></div>
           </div>
         </section>
@@ -943,7 +926,7 @@ export default function Dashboard({ type }) {
     </>}
 
     {(editor === 'new' || selectedBusiness) && <BusinessEditor key={editor} business={selectedBusiness} categories={categories}
-      initialVillage={selectedVillage} api={api} run={run} busy={busy} fault={fault} isDemo={isDemo} administrator={administrator}
+      initialVillage={selectedVillage} api={api} run={run} busy={busy} fault={fault} administrator={administrator}
       onClose={() => { setEditor(null); setFault(false) }} onSaved={(id, done = true) => setEditor(done ? null : id)} />}
 
     {categoryEditor && <CategoryEditor key={categoryEditor.id || 'new'} category={categoryEditor.id ? categoryEditor : null}
