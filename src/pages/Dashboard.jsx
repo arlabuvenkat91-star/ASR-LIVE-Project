@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
   Activity, BadgeCheck, Bell, Check, CheckCircle2, ClipboardList, Clock3, Copy,
-  Grid2X2, Mail, MapPin, Phone, Plus, Share2, ShieldCheck, Store, UserRound, X,
+  ExternalLink, Grid2X2, Image as ImageIcon, Mail, MapPin, Phone, Plus, Share2, ShieldCheck, Store, UserRound, X,
 } from 'lucide-react'
 import { useDirectory } from '../lib/directory'
 import { useLanguage } from '../lib/language'
@@ -159,7 +159,7 @@ function OwnerStatus({ business, busy, onSave }) {
   </div>
 }
 
-function DashboardListing({ business, administrator, busy, onEdit, onRemove, moderate, onStatus, onSaveHours }) {
+function DashboardListing({ business, administrator, busy, onEdit, onRemove, moderate, onStatus, onSaveHours, onPreviewPhoto }) {
   const { t, language } = useLanguage()
   const { categoryMap, now, trustworthy } = useDirectory()
   const [copied, setCopied] = useState(false)
@@ -199,9 +199,18 @@ function DashboardListing({ business, administrator, busy, onEdit, onRemove, mod
       <div className="admin-photo-review">
         <span className="admin-review-label">{t('submittedPhotosCount')} ({business.photos.length})</span>
         {business.photos.length > 0 ? <div className="admin-photo-strip">
-          {business.photos.map((photo) => <div key={photo.id} className="admin-photo-tile">
-            <ListingImage photo={photo} category={category} name={shopName} />
-          </div>)}
+          {business.photos.map((photo) => (
+            <button
+              key={photo.id}
+              type="button"
+              className="admin-photo-tile admin-photo-tile-btn"
+              title={t('openFullImage')}
+              aria-label={t('openFullImage')}
+              onClick={() => onPreviewPhoto?.({ url: photo.image_url, name: shopName, category })}
+            >
+              <ListingImage photo={photo} category={category} name={shopName} />
+            </button>
+          ))}
         </div> : <p className="muted status-note">{t('noPhotosUploaded')}</p>}
       </div>
       <div className="dashboard-actions">
@@ -250,7 +259,7 @@ function DashboardListing({ business, administrator, busy, onEdit, onRemove, mod
   </article>
 }
 
-function RegistrationRequestsPanel({ requests, businesses, categoryMap, busy, onView, onApprove, onReject }) {
+function RegistrationRequestsPanel({ requests, businesses, categoryMap, busy, onView, onPreviewPhoto, onApprove, onReject }) {
   const { t, language } = useLanguage()
   const [statusFilter, setStatusFilter] = useState('all')
   const visible = requests
@@ -277,6 +286,7 @@ function RegistrationRequestsPanel({ requests, businesses, categoryMap, busy, on
       <table className="monitor-table requests-table">
         <thead>
           <tr>
+            <th scope="col">{t('photosCol')}</th>
             <th scope="col">{t('ownerNameCol')}</th>
             <th scope="col">{t('shopNameCol')}</th>
             <th scope="col">{t('mobileCol')}</th>
@@ -290,7 +300,37 @@ function RegistrationRequestsPanel({ requests, businesses, categoryMap, busy, on
           {visible.map((req) => {
             const category = categoryMap.get(req.category_id)
             const matchedShop = businesses.find((b) => b.id === req.shop_id)
+            const shopPhotos = matchedShop?.photos || []
+            const firstPhoto = shopPhotos[0] || null
             return <tr key={req.id}>
+              <td>
+                {firstPhoto ? (
+                  <button
+                    type="button"
+                    className="request-thumb-btn"
+                    title={t('openFullImage')}
+                    aria-label={`${req.shop_name} — ${t('openFullImage')}`}
+                    onClick={() => (firstPhoto.image_url
+                      ? onPreviewPhoto?.({ url: firstPhoto.image_url, name: req.shop_name, category })
+                      : onView(req))}
+                  >
+                    <span className="request-thumb">
+                      <ListingImage photo={firstPhoto} category={category} name={req.shop_name} />
+                    </span>
+                    {shopPhotos.length > 1 && <span className="request-photo-count">+{shopPhotos.length - 1}</span>}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="request-no-photo"
+                    title={t('noPhotosUploaded')}
+                    onClick={() => onView(req)}
+                  >
+                    <ImageIcon size={15} aria-hidden="true" />
+                    <span>{t('noPhotoLabel')}</span>
+                  </button>
+                )}
+              </td>
               <td>
                 <strong>{req.owner_name}</strong>
                 {req.email && <div className="muted" style={{ fontSize: '.78rem' }}>{req.email}</div>}
@@ -306,7 +346,7 @@ function RegistrationRequestsPanel({ requests, businesses, categoryMap, busy, on
               <td>
                 <div className="request-row-actions">
                   <button type="button" className="button button-outline" disabled={busy}
-                    onClick={() => onView({ req, shop: matchedShop })}>{t('viewDetails')}</button>
+                    onClick={() => onView(req)}>{t('viewDetails')}</button>
                   {req.status !== 'approved' && <button type="button" className="button button-primary" disabled={busy}
                     onClick={() => onApprove(req)}>{t('approveAction')}</button>}
                   {req.status !== 'rejected' && <button type="button" className="button button-danger" disabled={busy}
@@ -470,6 +510,7 @@ export default function Dashboard({ type }) {
   const [categoryEditor, setCategoryEditor] = useState(null)
   const [removing, setRemoving] = useState(null)
   const [detailRequest, setDetailRequest] = useState(null)
+  const [photoPreview, setPhotoPreview] = useState(null)
   const [rejectModal, setRejectModal] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
   const [rejectError, setRejectError] = useState('')
@@ -545,10 +586,12 @@ export default function Dashboard({ type }) {
       channel = channel
         .on('postgres_changes', { event: '*', schema: 'public', table: 'registration_requests' }, triggerReload)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'businesses' }, triggerReload)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'business_photos' }, triggerReload)
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, triggerReload)
     } else {
       channel = channel
         .on('postgres_changes', { event: '*', schema: 'public', table: 'businesses', filter: `owner_id=eq.${user.id}` }, triggerReload)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'business_photos' }, triggerReload)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'registration_requests', filter: `user_id=eq.${user.id}` }, triggerReload)
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${user.id}` }, triggerReload)
     }
@@ -642,6 +685,12 @@ export default function Dashboard({ type }) {
   const ownIds = new Set(businesses.map((item) => item.id))
   const inbox = administrator ? messages : messages.filter((item) => ownIds.has(item.business_id))
   const selectedBusiness = businesses.find((item) => item.id === editor)
+  const activeDetailRequest = detailRequest
+    ? requests.find((item) => item.id === detailRequest.id) || detailRequest
+    : null
+  const activeDetailShop = activeDetailRequest
+    ? businesses.find((item) => item.id === activeDetailRequest.shop_id) || null
+    : null
   const tabs = administrator ? adminTabs : ownerTabs
   const number = new Intl.NumberFormat(locale)
 
@@ -888,6 +937,7 @@ export default function Dashboard({ type }) {
             categoryMap={categoryMap}
             busy={busy}
             onView={setDetailRequest}
+            onPreviewPhoto={setPhotoPreview}
             onApprove={handleApproveRequest}
             onReject={(req) => { setRejectError(''); setRejectReason(''); setRejectModal(req) }}
           />
@@ -912,6 +962,7 @@ export default function Dashboard({ type }) {
             onEdit={() => showEditor(business.id)} onRemove={() => { setFault(false); setRemoving(business) }}
             onStatus={(code) => run(() => api.setStatus(business.id, code), 'statusUpdatedByOwnerSuccess')}
             onSaveHours={handleSaveHours}
+            onPreviewPhoto={setPhotoPreview}
             moderate={(action) => applyModeration(business.id, action)} />)}</div> : <Empty title={t('nonePending')} />}
         </>}
         {tab === 'history' && !administrator && <StatusHistoryList history={statusHistory} businesses={businesses} />}
@@ -943,53 +994,88 @@ export default function Dashboard({ type }) {
         }}>{t(busy ? 'loading' : 'remove')}</button></div>
     </Modal>}
 
-    {detailRequest && <Modal title={t('requestDetailsTitle')} onClose={() => { if (!busy) setDetailRequest(null) }} wide>
+    {activeDetailRequest && <Modal title={t('requestDetailsTitle')} onClose={() => { if (!busy) setDetailRequest(null) }} wide>
       <div className="request-detail-grid">
-        <div><span className="muted">{t('ownerNameCol')}</span><strong>{detailRequest.req.owner_name}</strong></div>
-        <div><span className="muted">{t('mobileCol')}</span><strong>{detailRequest.req.mobile}</strong></div>
-        <div><span className="muted">{t('ownerEmailCol')}</span><strong>{detailRequest.req.email || '—'}</strong></div>
-        <div><span className="muted">{t('shopNameCol')}</span><strong>{detailRequest.req.shop_name}</strong></div>
-        <div><span className="muted">{t('categoryCol')}</span><strong>{localValue(categoryMap.get(detailRequest.req.category_id), 'name', language) || detailRequest.req.category_id}</strong></div>
-        <div><span className="muted">{t('requestStatusCol')}</span><RequestStatusBadge status={detailRequest.req.status} /></div>
+        <div><span className="muted">{t('ownerNameCol')}</span><strong>{activeDetailRequest.owner_name}</strong></div>
+        <div><span className="muted">{t('mobileCol')}</span><strong>{activeDetailRequest.mobile}</strong></div>
+        <div><span className="muted">{t('ownerEmailCol')}</span><strong>{activeDetailRequest.email || '—'}</strong></div>
+        <div><span className="muted">{t('shopNameCol')}</span><strong>{activeDetailRequest.shop_name}</strong></div>
+        <div><span className="muted">{t('categoryCol')}</span><strong>{localValue(categoryMap.get(activeDetailRequest.category_id), 'name', language) || activeDetailRequest.category_id}</strong></div>
+        <div><span className="muted">{t('requestStatusCol')}</span><RequestStatusBadge status={activeDetailRequest.status} /></div>
         <div className="form-span-full"><span className="muted">{t('shopAddressLabel')}</span>
-          <strong>{[detailRequest.req.shop_address, detailRequest.req.village, detailRequest.req.district].filter(Boolean).join(', ')}</strong>
+          <strong>{[activeDetailRequest.shop_address, activeDetailRequest.village, activeDetailRequest.district].filter(Boolean).join(', ')}</strong>
         </div>
-        {detailRequest.req.google_maps_url && (
+        {activeDetailRequest.google_maps_url && (
           <div className="form-span-full"><span className="muted">{t('fullLocationLabel')}</span>
-            <a className="text-button" href={detailRequest.req.google_maps_url} target="_blank" rel="noopener noreferrer">
-              <MapPin size={14} />{detailRequest.req.google_maps_url}
+            <a className="text-button" href={activeDetailRequest.google_maps_url} target="_blank" rel="noopener noreferrer">
+              <MapPin size={14} />{activeDetailRequest.google_maps_url}
             </a>
           </div>
         )}
-        <div><span className="muted">{t('regDateCol')}</span><strong>{fullTimestamp(detailRequest.req.created_at, language)}</strong></div>
-        {detailRequest.req.rejection_reason && (
-          <div className="form-span-full"><Notice error><strong>{t('rejectionReasonHeading')}:</strong> {detailRequest.req.rejection_reason}</Notice></div>
+        <div><span className="muted">{t('regDateCol')}</span><strong>{fullTimestamp(activeDetailRequest.created_at, language)}</strong></div>
+        {activeDetailRequest.rejection_reason && (
+          <div className="form-span-full"><Notice error><strong>{t('rejectionReasonHeading')}:</strong> {activeDetailRequest.rejection_reason}</Notice></div>
         )}
       </div>
-      {detailRequest.shop?.photos?.length > 0 && (
-        <div className="admin-photo-review">
-          <span className="admin-review-label">{t('submittedPhotosCount')} ({detailRequest.shop.photos.length})</span>
+      <div className="admin-photo-review">
+        <span className="admin-review-label">{t('submittedPhotosCount')} ({activeDetailShop?.photos?.length || 0})</span>
+        {activeDetailShop?.photos?.length > 0 ? (
           <div className="admin-photo-strip">
-            {detailRequest.shop.photos.map((photo) => (
-              <div key={photo.id} className="admin-photo-tile">
-                <ListingImage photo={photo} category={categoryMap.get(detailRequest.req.category_id)} name={detailRequest.req.shop_name} />
-              </div>
+            {activeDetailShop.photos.map((photo) => (
+              <button
+                key={photo.id}
+                type="button"
+                className="admin-photo-tile admin-photo-tile-btn"
+                title={t('openFullImage')}
+                aria-label={t('openFullImage')}
+                onClick={() => setPhotoPreview({
+                  url: photo.image_url,
+                  name: activeDetailRequest.shop_name,
+                  category: categoryMap.get(activeDetailRequest.category_id),
+                })}
+              >
+                <ListingImage
+                  photo={photo}
+                  category={categoryMap.get(activeDetailRequest.category_id)}
+                  name={activeDetailRequest.shop_name}
+                />
+              </button>
             ))}
           </div>
-        </div>
-      )}
+        ) : (
+          <p className="muted status-note">{t('noPhotosUploaded')}</p>
+        )}
+      </div>
       <div className="form-actions">
         <button type="button" className="button button-outline" disabled={busy} onClick={() => setDetailRequest(null)}>{t('close')}</button>
-        {detailRequest.req.status !== 'rejected' && (
+        {activeDetailRequest.status !== 'rejected' && (
           <button type="button" className="button button-danger" disabled={busy} onClick={() => {
-            setRejectError(''); setRejectReason(''); setRejectModal(detailRequest.req)
+            setRejectError(''); setRejectReason(''); setRejectModal(activeDetailRequest)
           }}>{t('rejectAction')}</button>
         )}
-        {detailRequest.req.status !== 'approved' && (
-          <button type="button" className="button button-primary" disabled={busy} onClick={() => handleApproveRequest(detailRequest.req)}>
+        {activeDetailRequest.status !== 'approved' && (
+          <button type="button" className="button button-primary" disabled={busy} onClick={() => handleApproveRequest(activeDetailRequest)}>
             <CheckCircle2 size={15} />{t('approveAction')}
           </button>
         )}
+      </div>
+    </Modal>}
+
+    {photoPreview && <Modal title={photoPreview.name || t('photoPreviewTitle')} onClose={() => setPhotoPreview(null)} wide>
+      <div className="photo-preview-frame">
+        {photoPreview.url ? (
+          <img className="photo-preview-img" src={photoPreview.url} alt={photoPreview.name || t('photoPreviewTitle')} />
+        ) : (
+          <p className="muted status-note">{t('noPhotosUploaded')}</p>
+        )}
+      </div>
+      <div className="form-actions photo-preview-actions">
+        {photoPreview.url && (
+          <a className="button button-outline" href={photoPreview.url} target="_blank" rel="noopener noreferrer">
+            <ExternalLink size={15} />{t('openFullImage')}
+          </a>
+        )}
+        <button type="button" className="button button-primary" onClick={() => setPhotoPreview(null)}>{t('close')}</button>
       </div>
     </Modal>}
 

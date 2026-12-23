@@ -75,9 +75,16 @@ export async function addPhotoLinks(businesses) {
   if (!paths.size) return businesses
   const pending = [...paths].filter((path) => (mediaCache.get(path)?.expires || 0) <= Date.now())
   for (let index = 0; index < pending.length; index += 100) {
-    const { data } = await source().createSignedUrls(pending.slice(index, index + 100), 300)
+    const { data, error } = await source().createSignedUrls(pending.slice(index, index + 100), 300)
+    if (error) {
+      console.error('[ASR LIVE] Signed photo URL batch error:', { message: error.message })
+    }
     for (const item of data || []) {
-      if (item.signedUrl) mediaCache.set(item.path, { url: item.signedUrl, expires: Date.now() + timeToKeepLink })
+      if (item.signedUrl) {
+        mediaCache.set(item.path, { url: item.signedUrl, expires: Date.now() + timeToKeepLink })
+      } else if (item.error) {
+        console.warn('[ASR LIVE] Signed photo URL item error:', { path: item.path, error: item.error })
+      }
     }
   }
   const withLink = (item) => ({ ...item, image_url: mediaCache.get(item.storage_path)?.url })
@@ -130,7 +137,10 @@ export async function managedBusinesses(userId, all = false) {
     if (page.length < size) break
     cursor = page.at(-1).id
   }
-  const linked = await addPhotoLinks(businesses).catch(() => businesses)
+  const linked = await addPhotoLinks(businesses).catch((err) => {
+    console.error('[ASR LIVE] Failed to link shop photos:', { message: err?.message || null })
+    return businesses
+  })
   return linked.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
 }
 
@@ -341,13 +351,24 @@ export const onlineApi = {
   },
   registerShopOwnerAccount: async ({ ownerName, mobile, email, password, shop, photos = [], currentUser = null }) => {
     const uploadQueuedPhotos = async (shopId) => {
-      if (!shopId || !photos.length) return
+      if (!shopId || !photos.length) return { uploadedCount: 0, failedCount: 0 }
       const uploaded = []
+      let failedCount = 0
       for (const file of photos) {
-        await onlineApi.addPhoto({ id: shopId, photos: uploaded }, file)
-        uploaded.push({ position: uploaded.length })
+        try {
+          await onlineApi.addPhoto({ id: shopId, photos: uploaded }, file)
+          uploaded.push({ position: uploaded.length })
+        } catch (uploadError) {
+          failedCount += 1
+          console.error('[ASR LIVE] Queued shop photo upload failed:', {
+            shopId,
+            code: uploadError?.code || null,
+            message: uploadError?.message || null,
+          })
+        }
       }
-      console.info('[ASR LIVE] Uploaded queued shop photos:', { shopId, count: uploaded.length })
+      console.info('[ASR LIVE] Queued shop photo upload summary:', { shopId, uploaded: uploaded.length, failedCount })
+      return { uploadedCount: uploaded.length, failedCount }
     }
 
     const completeForSignedInUser = async (signedInUserId) => {
@@ -374,8 +395,14 @@ export const onlineApi = {
         throw rpcError
       }
       console.info('[ASR LIVE] Shop registration saved for user:', { userId: signedInUserId, shopId: result?.shop_id })
-      await uploadQueuedPhotos(result?.shop_id)
-      return { needsConfirmation: false, photosPendingSignIn: false, shopId: result?.shop_id }
+      const photoResult = await uploadQueuedPhotos(result?.shop_id)
+      return {
+        needsConfirmation: false,
+        photosPendingSignIn: false,
+        shopId: result?.shop_id,
+        uploadedPhotoCount: photoResult.uploadedCount,
+        photoUploadFailedCount: photoResult.failedCount,
+      }
     }
 
     if (currentUser) {
@@ -440,8 +467,15 @@ export const onlineApi = {
         return completeForSignedInUser(data.user.id)
       }
       console.info('[ASR LIVE] Shop inserted cleanly by signup trigger:', { shopId: shopRow.id })
-      await uploadQueuedPhotos(shopRow.id)
-      return { needsConfirmation: false, photosPendingSignIn: false, shopId: shopRow.id, session: data.session }
+      const photoResult = await uploadQueuedPhotos(shopRow.id)
+      return {
+        needsConfirmation: false,
+        photosPendingSignIn: false,
+        shopId: shopRow.id,
+        session: data.session,
+        uploadedPhotoCount: photoResult.uploadedCount,
+        photoUploadFailedCount: photoResult.failedCount,
+      }
     }
 
     return {

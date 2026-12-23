@@ -472,6 +472,11 @@ const text = {
   realtimeSubscribed: ['Realtime updates active', 'రియల్‌టైమ్ అప్‌డేట్స్ యాక్టివ్', 'रियलटाइम अपडेट सक्रिय'],
   realtimeConnecting: ['Connecting to live updates…', 'లైవ్ అప్‌డేట్స్ కనెక్ట్ అవుతున్నాయి…', 'लाइव अपडेट से जुड़ रहा है…'],
   realtimeErrorHint: ['Realtime connection interrupted — use Refresh or wait for auto-sync.', 'రియల్‌టైమ్ కనెక్షన్ నిలిచింది — Refresh బటన్ ఉపయోగించండి.', 'रियलटाइम कनेक्शन बाधित — कृपया Refresh का उपयोग करें।'],
+  photosCol: ['Photo', 'ఫోటో', 'फ़ोटो'],
+  noPhotoLabel: ['No photo', 'ఫోటో లేదు', 'फ़ोटो नहीं'],
+  openFullImage: ['Open full image', 'పూర్తి చిత్రం తెరవండి', 'पूरी तस्वीर खोलें'],
+  photoPreviewTitle: ['Shop Photo Preview', 'దుకాణం ఫోటో ప్రివ్యూ', 'दुकान फ़ोटो पूर्वावलोकन'],
+  photosUploadRetryHint: ['Your shop was registered, but some photos could not be uploaded. Please sign in to your dashboard and upload them via Edit details.', 'మీ దుకాణం నమోదైంది, కానీ కొన్ని ఫోటోలు అప్‌లోడ్ కాలేదు. దయచేసి సైన్ ఇన్ చేసి Edit details ద్వారా అప్‌లోడ్ చేయండి.', 'आपकी दुकान पंजीकृत हो गई है, लेकिन कुछ फ़ोटो अपलोड नहीं हो सकीं। कृपया साइन इन करके Edit details से फ़ोटो जोड़ें।'],
 }
 
 const LanguageContext = createContext(null)

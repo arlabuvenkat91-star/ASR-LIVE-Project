@@ -136,6 +136,8 @@ export default function Register() {
         village: payload.shop.village,
         needsConfirmation: Boolean(result?.needsConfirmation),
         photosPendingSignIn: Boolean(result?.photosPendingSignIn),
+        photoUploadFailedCount: Number(result?.photoUploadFailedCount || 0),
+        uploadedPhotoCount: Number(result?.uploadedPhotoCount || 0),
       })
     } catch (fault) {
       console.error('[ASR LIVE] Registration submit error:', { code: fault?.code || null, message: fault?.message || null })
@@ -162,6 +164,7 @@ export default function Register() {
         <Notice>
           <strong>{t('registrationSubmittedMessage')}</strong>
           {submitted.needsConfirmation && <p>{t(submitted.photosPendingSignIn ? 'photosAfterConfirmHint' : 'checkEmail')}</p>}
+          {submitted.photoUploadFailedCount > 0 && <p>{t('photosUploadRetryHint')}</p>}
         </Notice>
         <p className="muted">{t('pendingAdminNotice')}</p>
         <div className="account-actions">
