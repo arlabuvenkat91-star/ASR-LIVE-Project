@@ -936,9 +936,11 @@ select option, select optgroup { background: #0f141d; color: #f8fafc; }
 .admin-pending-alert { margin-bottom: 12px; }
 .admin-verify-details { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .84rem; color: #cbd5e1; }
 .admin-photo-review { display: grid; gap: 7px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.admin-photo-review.is-featured { padding-top: 0; padding-bottom: 12px; border-top: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
 .admin-review-label { font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .admin-photo-strip { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-photo-tile { width: 118px; height: 82px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: #070b11; }
+.admin-photo-tile-lg { width: 152px; height: 106px; }
 .admin-photo-tile-btn { padding: 0; cursor: zoom-in; transition: transform .14s, border-color .14s, box-shadow .14s; }
 .admin-photo-tile-btn:hover { transform: translateY(-1px); border-color: var(--accent); box-shadow: 0 4px 16px rgba(34, 197, 94, 0.25); }
 .admin-photo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -1040,7 +1042,8 @@ select option, select optgroup { background: #0f141d; color: #f8fafc; }
 }
 .photo-preview-img { max-width: 100%; max-height: 70vh; width: auto; height: auto; border-radius: 8px; object-fit: contain; display: block; }
 .photo-preview-actions { justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-.request-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.request-row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.request-actions-photos { display: inline-flex; align-items: center; gap: 5px; margin-right: 2px; }
 .request-row-actions .button { min-height: 32px; padding: 4px 10px; font-size: .78rem; }
 .request-detail-grid {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px;

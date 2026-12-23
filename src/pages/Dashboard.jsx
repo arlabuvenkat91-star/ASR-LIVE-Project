@@ -286,7 +286,6 @@ function RegistrationRequestsPanel({ requests, businesses, categoryMap, busy, on
       <table className="monitor-table requests-table">
         <thead>
           <tr>
-            <th scope="col">{t('photosCol')}</th>
             <th scope="col">{t('ownerNameCol')}</th>
             <th scope="col">{t('shopNameCol')}</th>
             <th scope="col">{t('mobileCol')}</th>
@@ -301,36 +300,9 @@ function RegistrationRequestsPanel({ requests, businesses, categoryMap, busy, on
             const category = categoryMap.get(req.category_id)
             const matchedShop = businesses.find((b) => b.id === req.shop_id)
             const shopPhotos = matchedShop?.photos || []
-            const firstPhoto = shopPhotos[0] || null
+            const previewPhotos = shopPhotos.slice(0, 2)
+            const extraCount = shopPhotos.length - previewPhotos.length
             return <tr key={req.id}>
-              <td>
-                {firstPhoto ? (
-                  <button
-                    type="button"
-                    className="request-thumb-btn"
-                    title={t('openFullImage')}
-                    aria-label={`${req.shop_name} — ${t('openFullImage')}`}
-                    onClick={() => (firstPhoto.image_url
-                      ? onPreviewPhoto?.({ url: firstPhoto.image_url, name: req.shop_name, category })
-                      : onView(req))}
-                  >
-                    <span className="request-thumb">
-                      <ListingImage photo={firstPhoto} category={category} name={req.shop_name} />
-                    </span>
-                    {shopPhotos.length > 1 && <span className="request-photo-count">+{shopPhotos.length - 1}</span>}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="request-no-photo"
-                    title={t('noPhotosUploaded')}
-                    onClick={() => onView(req)}
-                  >
-                    <ImageIcon size={15} aria-hidden="true" />
-                    <span>{t('noPhotoLabel')}</span>
-                  </button>
-                )}
-              </td>
               <td>
                 <strong>{req.owner_name}</strong>
                 {req.email && <div className="muted" style={{ fontSize: '.78rem' }}>{req.email}</div>}
@@ -345,6 +317,37 @@ function RegistrationRequestsPanel({ requests, businesses, categoryMap, busy, on
               <td><RequestStatusBadge status={req.status} /></td>
               <td>
                 <div className="request-row-actions">
+                  <div className="request-actions-photos">
+                    {previewPhotos.length > 0 ? previewPhotos.map((photo, index) => (
+                      <button
+                        key={photo.id}
+                        type="button"
+                        className="request-thumb-btn"
+                        title={t('openFullImage')}
+                        aria-label={`${req.shop_name} — ${t('openFullImage')}`}
+                        onClick={() => (photo.image_url
+                          ? onPreviewPhoto?.({ url: photo.image_url, name: req.shop_name, category })
+                          : onView(req))}
+                      >
+                        <span className="request-thumb">
+                          <ListingImage photo={photo} category={category} name={req.shop_name} />
+                        </span>
+                        {index === previewPhotos.length - 1 && extraCount > 0 && (
+                          <span className="request-photo-count">+{extraCount}</span>
+                        )}
+                      </button>
+                    )) : (
+                      <button
+                        type="button"
+                        className="request-no-photo"
+                        title={t('noPhotosUploaded')}
+                        onClick={() => onView(req)}
+                      >
+                        <ImageIcon size={14} aria-hidden="true" />
+                        <span>{t('noPhotoLabel')}</span>
+                      </button>
+                    )}
+                  </div>
                   <button type="button" className="button button-outline" disabled={busy}
                     onClick={() => onView(req)}>{t('viewDetails')}</button>
                   {req.status !== 'approved' && <button type="button" className="button button-primary" disabled={busy}
@@ -995,6 +998,35 @@ export default function Dashboard({ type }) {
     </Modal>}
 
     {activeDetailRequest && <Modal title={t('requestDetailsTitle')} onClose={() => { if (!busy) setDetailRequest(null) }} wide>
+      <div className="admin-photo-review is-featured">
+        <span className="admin-review-label">{t('submittedPhotosCount')} ({activeDetailShop?.photos?.length || 0})</span>
+        {activeDetailShop?.photos?.length > 0 ? (
+          <div className="admin-photo-strip">
+            {activeDetailShop.photos.map((photo) => (
+              <button
+                key={photo.id}
+                type="button"
+                className="admin-photo-tile admin-photo-tile-lg admin-photo-tile-btn"
+                title={t('openFullImage')}
+                aria-label={t('openFullImage')}
+                onClick={() => setPhotoPreview({
+                  url: photo.image_url,
+                  name: activeDetailRequest.shop_name,
+                  category: categoryMap.get(activeDetailRequest.category_id),
+                })}
+              >
+                <ListingImage
+                  photo={photo}
+                  category={categoryMap.get(activeDetailRequest.category_id)}
+                  name={activeDetailRequest.shop_name}
+                />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="muted status-note">{t('noPhotosUploaded')}</p>
+        )}
+      </div>
       <div className="request-detail-grid">
         <div><span className="muted">{t('ownerNameCol')}</span><strong>{activeDetailRequest.owner_name}</strong></div>
         <div><span className="muted">{t('mobileCol')}</span><strong>{activeDetailRequest.mobile}</strong></div>
@@ -1015,35 +1047,6 @@ export default function Dashboard({ type }) {
         <div><span className="muted">{t('regDateCol')}</span><strong>{fullTimestamp(activeDetailRequest.created_at, language)}</strong></div>
         {activeDetailRequest.rejection_reason && (
           <div className="form-span-full"><Notice error><strong>{t('rejectionReasonHeading')}:</strong> {activeDetailRequest.rejection_reason}</Notice></div>
-        )}
-      </div>
-      <div className="admin-photo-review">
-        <span className="admin-review-label">{t('submittedPhotosCount')} ({activeDetailShop?.photos?.length || 0})</span>
-        {activeDetailShop?.photos?.length > 0 ? (
-          <div className="admin-photo-strip">
-            {activeDetailShop.photos.map((photo) => (
-              <button
-                key={photo.id}
-                type="button"
-                className="admin-photo-tile admin-photo-tile-btn"
-                title={t('openFullImage')}
-                aria-label={t('openFullImage')}
-                onClick={() => setPhotoPreview({
-                  url: photo.image_url,
-                  name: activeDetailRequest.shop_name,
-                  category: categoryMap.get(activeDetailRequest.category_id),
-                })}
-              >
-                <ListingImage
-                  photo={photo}
-                  category={categoryMap.get(activeDetailRequest.category_id)}
-                  name={activeDetailRequest.shop_name}
-                />
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="muted status-note">{t('noPhotosUploaded')}</p>
         )}
       </div>
       <div className="form-actions">
