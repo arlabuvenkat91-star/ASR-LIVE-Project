@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, ChevronDown, ChevronRight, CircleAlert, Compass, Globe2, Grid2X2, Heart, LogOut, Map, MapPin, Menu, Plus, Search, ShieldCheck, Sparkles, Store, UserRound, X } from 'lucide-react'
+import { Bell, ChevronDown, ChevronRight, CircleAlert, Compass, Eye, EyeOff, Globe2, Grid2X2, Heart, LogOut, Map, MapPin, Menu, Plus, Search, ShieldCheck, Sparkles, Store, UserRound, X } from 'lucide-react'
 import { useLanguage } from '../lib/language'
 import { useDirectory } from '../lib/directory'
 import { supabaseHost } from '../lib/api'
@@ -8,7 +8,7 @@ import { supabaseHost } from '../lib/api'
 export function Brand() {
   const { t } = useLanguage()
   return <Link to="/" className="brand" aria-label={'ASR LIVE · ' + t('brandTag')}>
-    <img src="/paderu.svg" width="40" height="40" alt="" className="brand-icon" />
+    <img src="/images/asr-live-logo.jpg" width="54" height="40" alt="ASR LIVE logo" className="brand-icon" />
     <span className="brand-text">
       <span className="brand-name">ASR <strong>LIVE</strong></span>
       <span className="brand-tag">{t('brandTag')}</span>
@@ -237,7 +237,7 @@ export function WelcomeInvite({ open, onClose }) {
           </div>
         </div>
         <div className="welcome-brand">
-          <img src="/paderu.svg" width="48" height="48" alt="" className="brand-icon" />
+          <img src="/images/asr-live-logo.jpg" width="64" height="46" alt="ASR LIVE logo" className="brand-icon welcome-logo" />
           <div>
             <h2 id={id}>{t('welcomeTitle')}</h2>
             <p className="welcome-region"><MapPin size={14} aria-hidden="true" />{t('region')}</p>
@@ -277,4 +277,191 @@ export function WelcomeInvite({ open, onClose }) {
       </div>
     </div>
   </dialog>
+}
+
+export function PasswordInput({
+  label,
+  name,
+  value,
+  onChange,
+  autoComplete,
+  required = false,
+  minLength,
+  maxLength = 128,
+  placeholder = '',
+  hint = '',
+}) {
+  const { t } = useLanguage()
+  const [visible, setVisible] = useState(false)
+  return <label className="password-label">
+    <span>{label}{required ? ' *' : ''}</span>
+    <span className="password-field">
+      <input
+        type={visible ? 'text' : 'password'}
+        name={name}
+        value={value}
+        onChange={onChange}
+        autoComplete={autoComplete}
+        required={required}
+        minLength={minLength}
+        maxLength={maxLength}
+        placeholder={placeholder}
+      />
+      <button
+        type="button"
+        className="password-eye-btn"
+        aria-label={t(visible ? 'hidePassword' : 'showPassword')}
+        title={t(visible ? 'hidePassword' : 'showPassword')}
+        aria-pressed={visible}
+        onClick={() => setVisible((current) => !current)}
+      >
+        {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+      </button>
+    </span>
+    {hint && <small>{hint}</small>}
+  </label>
+}
+
+export function VillagePicker({
+  areas,
+  value,
+  onChange,
+  label,
+  placeholder,
+  allLabel,
+  getLabel,
+  tone = 'lime',
+}) {
+  const { t } = useLanguage()
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const rootRef = useRef(null)
+  const inputRef = useRef(null)
+  const listId = useId()
+
+  const selectedArea = areas.find((entry) => entry.id === value) || null
+  const displayValue = open ? query : (selectedArea ? getLabel(selectedArea) : '')
+
+  useEffect(() => {
+    function handleOutside(event) {
+      if (rootRef.current && !rootRef.current.contains(event.target)) {
+        setOpen(false)
+        setQuery('')
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    return () => document.removeEventListener('mousedown', handleOutside)
+  }, [])
+
+  const trimmed = query.trim().toLowerCase()
+  const matches = trimmed
+    ? areas.filter((entry) => [entry.name, entry.name_te, entry.name_hi, getLabel(entry)]
+      .some((part) => String(part || '').toLowerCase().includes(trimmed)))
+    : areas
+
+  function choose(id) {
+    onChange(id)
+    setQuery('')
+    setOpen(false)
+  }
+
+  return <div ref={rootRef} className={'village-picker tone-' + tone + (open ? ' is-open' : '')}>
+    <div className="village-picker-control">
+      <MapPin size={16} className="village-picker-pin" aria-hidden="true" />
+      <input
+        ref={inputRef}
+        type="text"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-label={label}
+        placeholder={placeholder || allLabel}
+        value={displayValue}
+        onFocus={() => {
+          setOpen(true)
+          setQuery(selectedArea ? getLabel(selectedArea) : '')
+        }}
+        onChange={(event) => {
+          const next = event.target.value
+          setQuery(next)
+          setOpen(true)
+          if (!next.trim()) onChange('')
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            setOpen(false)
+            setQuery('')
+            inputRef.current?.blur()
+          } else if (event.key === 'Enter' && open) {
+            event.preventDefault()
+            if (!query.trim()) choose('')
+            else if (matches[0]) choose(matches[0].id)
+          }
+        }}
+      />
+      {(value || query) && (
+        <button
+          type="button"
+          className="village-picker-clear"
+          aria-label={t('clearSearch')}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            onChange('')
+            setQuery('')
+            setOpen(true)
+            inputRef.current?.focus()
+          }}
+        >
+          <X size={14} aria-hidden="true" />
+        </button>
+      )}
+      <button
+        type="button"
+        className="village-picker-arrow"
+        aria-label={t('toggleVillageList')}
+        aria-expanded={open}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          if (open) {
+            setOpen(false)
+            setQuery('')
+          } else {
+            setOpen(true)
+            setQuery('')
+            inputRef.current?.focus()
+          }
+        }}
+      >
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+    </div>
+    {open && (
+      <ul id={listId} role="listbox" className="village-picker-menu">
+        <li
+          role="option"
+          aria-selected={!value}
+          className={!value ? 'is-selected' : ''}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => choose('')}
+        >
+          <span>{allLabel}</span>
+        </li>
+        {matches.length > 0 ? matches.map((entry) => (
+          <li
+            key={entry.id}
+            role="option"
+            aria-selected={entry.id === value}
+            className={entry.id === value ? 'is-selected' : ''}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => choose(entry.id)}
+          >
+            <span>{getLabel(entry)}</span>
+          </li>
+        )) : (
+          <li className="village-picker-empty" aria-disabled="true">{t('noMatchingVillage')}</li>
+        )}
+      </ul>
+    )}
+  </div>
 }

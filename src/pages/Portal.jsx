@@ -4,7 +4,7 @@ import { Heart, ShieldCheck, Store, UserRound } from 'lucide-react'
 import { useDirectory } from '../lib/directory'
 import { useLanguage } from '../lib/language'
 import { supabase, unwrap } from '../lib/api'
-import { ConnectionBadge, Notice, Pending, SignOutButton } from '../components/Shell'
+import { ConnectionBadge, Notice, PasswordInput, Pending, SignOutButton } from '../components/Shell'
 import Dashboard from './Dashboard'
 
 const configuration = {
@@ -19,6 +19,8 @@ function AuthCard({ type }) {
   const [info, setInfo] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const config = configuration[type]
   const Icon = config.icon
   const register = mode === 'register'
@@ -29,6 +31,8 @@ function AuthCard({ type }) {
     setMode(next)
     setInfo('')
     setError('')
+    setPassword('')
+    setConfirmPassword('')
   }
 
   async function submit(event) {
@@ -36,21 +40,25 @@ function AuthCard({ type }) {
     if (busy || !supabase) return
     const fields = Object.fromEntries(new FormData(event.currentTarget))
     const redirectTo = window.location.origin + location.pathname + location.search
-    setBusy(true)
     setInfo('')
     setError('')
+    if (!reset && password !== confirmPassword) {
+      setError('passwordMismatch')
+      return
+    }
+    setBusy(true)
     try {
       if (reset) {
         unwrap(await supabase.auth.resetPasswordForEmail(fields.email.trim(), { redirectTo }))
         setInfo('recoverySent')
       } else if (register) {
         const data = unwrap(await supabase.auth.signUp({
-          email: fields.email.trim(), password: fields.password,
+          email: fields.email.trim(), password,
           options: { data: { display_name: fields.name.trim() }, emailRedirectTo: redirectTo },
         }))
         if (!data.session) { setMode('signin'); setInfo('checkEmail') }
       } else {
-        unwrap(await supabase.auth.signInWithPassword({ email: fields.email.trim(), password: fields.password }))
+        unwrap(await supabase.auth.signInWithPassword({ email: fields.email.trim(), password }))
       }
     } catch (fault) {
       setError(fault.code === 'email_not_confirmed' ? 'pleaseConfirm' : mode === 'signin' ? 'invalidSignIn' : 'genericError')
@@ -69,8 +77,29 @@ function AuthCard({ type }) {
       <form className="form-stack" onSubmit={submit} key={mode}>
         {register && <label>{t('name')}<input name="name" autoComplete="name" maxLength={100} required /></label>}
         <label>{t('email')}<input type="email" name="email" autoComplete="email" required maxLength={254} /></label>
-        {!reset && <label>{t('password')}<input type="password" name="password" autoComplete={register ? 'new-password' : 'current-password'}
-          minLength={register ? 8 : undefined} maxLength={128} required />{register && <small>{t('passwordHint')}</small>}</label>}
+        {!reset && <>
+          <PasswordInput
+            label={t('enterPasswordLabel')}
+            name="password"
+            autoComplete={register ? 'new-password' : 'current-password'}
+            minLength={register ? 8 : undefined}
+            maxLength={128}
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            hint={register ? t('passwordHint') : ''}
+          />
+          <PasswordInput
+            label={t('confirmPassword')}
+            name="confirmPassword"
+            autoComplete={register ? 'new-password' : 'current-password'}
+            minLength={register ? 8 : undefined}
+            maxLength={128}
+            required
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+          />
+        </>}
         {error && <Notice error>{t(error)}</Notice>}
         <button className="button button-primary auth-submit" type="submit" disabled={busy}>
           {t(busy ? 'loading' : register ? 'createAccount' : reset ? 'resetPassword' : 'signIn')}
@@ -95,23 +124,47 @@ function RecoveryCard() {
   const { t } = useLanguage()
   const { setRecovery } = useDirectory()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   return <div className="auth-card">
     <h1>{t('resetPassword')}</h1>
     <form className="form-stack" onSubmit={async (event) => {
       event.preventDefault()
       if (busy) return
-      const fields = new FormData(event.currentTarget)
+      if (password !== confirmPassword) {
+        setError('passwordMismatch')
+        return
+      }
       setBusy(true)
-      setError(false)
+      setError('')
       try {
-        unwrap(await supabase.auth.updateUser({ password: fields.get('password') }))
+        unwrap(await supabase.auth.updateUser({ password }))
         setRecovery(false)
-      } catch { setError(true) } finally { setBusy(false) }
+      } catch { setError('genericError') } finally { setBusy(false) }
     }}>
-      <label>{t('newPassword')}<input type="password" name="password" required minLength={8} maxLength={128} autoComplete="new-password" />
-        <small>{t('passwordHint')}</small></label>
-      {error && <Notice error>{t('genericError')}</Notice>}
+      <PasswordInput
+        label={t('enterPasswordLabel')}
+        name="password"
+        required
+        minLength={8}
+        maxLength={128}
+        autoComplete="new-password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        hint={t('passwordHint')}
+      />
+      <PasswordInput
+        label={t('confirmPassword')}
+        name="confirmPassword"
+        required
+        minLength={8}
+        maxLength={128}
+        autoComplete="new-password"
+        value={confirmPassword}
+        onChange={(e) => setConfirmPassword(e.target.value)}
+      />
+      {error && <Notice error>{t(error)}</Notice>}
       <button className="button button-primary" type="submit" disabled={busy}>{t(busy ? 'loading' : 'save')}</button>
     </form>
   </div>

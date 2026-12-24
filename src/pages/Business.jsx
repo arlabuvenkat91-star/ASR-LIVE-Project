@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { Check, Clock3, Copy, Flag, Mail, MapPin, Phone, Share2, Star, Utensils } from 'lucide-react'
+import { Camera, Check, ChevronLeft, ChevronRight, Clock3, Copy, ExternalLink, Flag, Mail, MapPin, Phone, Share2, Star, Utensils } from 'lucide-react'
 import { useLanguage } from '../lib/language'
 import { useDirectory } from '../lib/directory'
 import { onlineApi } from '../lib/api'
@@ -126,7 +126,9 @@ function BusinessContent({ business }) {
   const [success, setSuccess] = useState('')
   const [reviewVersion, setReviewVersion] = useState(0)
   const [photoIndex, setPhotoIndex] = useState(0)
+  const [viewerOpen, setViewerOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+  const activePhoto = business.photos[photoIndex] || business.photos[0] || null
   const category = categoryMap.get(business.category_id)
   const name = localValue(business, 'name', language)
   const code = availability(business, now, trustworthy)
@@ -149,7 +151,23 @@ function BusinessContent({ business }) {
     <div className={'detail-top' + (showMedia ? '' : ' detail-top-compact')}>
       {showMedia && <div className="detail-gallery">
         <div className="detail-image">
-          <ListingImage photo={business.photos[photoIndex] || business.photos[0]} name={name} category={category} eager />
+          {activePhoto?.image_url ? (
+            <button
+              type="button"
+              className="detail-image-btn"
+              title={t('clickToViewPhoto')}
+              aria-label={t('clickToViewPhoto')}
+              onClick={() => setViewerOpen(true)}
+            >
+              <ListingImage photo={activePhoto} name={name} category={category} eager />
+              <span className="detail-photo-pill">
+                <Camera size={14} aria-hidden="true" />
+                {business.photos.length > 1 ? `${photoIndex + 1} / ${business.photos.length}` : t('clickToViewPhoto')}
+              </span>
+            </button>
+          ) : (
+            <ListingImage photo={activePhoto} name={name} category={category} eager />
+          )}
           <SavedButton business={business} />
         </div>
         {business.photos.length > 1 && <div className="gallery-thumbs">{business.photos.map((photo, index) =>
@@ -201,6 +219,35 @@ function BusinessContent({ business }) {
       </div>
     </div>
     {dialog && <CustomerAction kind={dialog} business={business} onClose={() => setDialog(null)} onSaved={onSaved} />}
+    {viewerOpen && activePhoto?.image_url && <Modal title={name} onClose={() => setViewerOpen(false)} wide>
+      <div className="photo-preview-frame">
+        <img className="photo-preview-img" src={activePhoto.image_url} alt={name} />
+      </div>
+      <div className="form-actions photo-preview-actions">
+        {business.photos.length > 1 && (
+          <div className="photo-viewer-nav">
+            <button
+              type="button"
+              className="button button-outline"
+              onClick={() => setPhotoIndex((index) => (index - 1 + business.photos.length) % business.photos.length)}
+            >
+              <ChevronLeft size={16} />{photoIndex + 1} / {business.photos.length}
+            </button>
+            <button
+              type="button"
+              className="button button-outline"
+              onClick={() => setPhotoIndex((index) => (index + 1) % business.photos.length)}
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        )}
+        <a className="button button-outline" href={activePhoto.image_url} target="_blank" rel="noopener noreferrer">
+          <ExternalLink size={15} />{t('openFullImage')}
+        </a>
+        <button type="button" className="button button-primary" onClick={() => setViewerOpen(false)}>{t('close')}</button>
+      </div>
+    </Modal>}
   </main>
 }
 

@@ -10,7 +10,7 @@ import {
   localValue, localeForLanguage, matchesArea, MEDICAL_CATEGORY, parseVoiceQuery, statusLabels,
 } from '../lib/domain'
 import { categoryIcons } from '../components/icons'
-import { DirectoryNotice, Empty, Notice, Pending } from '../components/Shell'
+import { DirectoryNotice, Empty, Notice, Pending, VillagePicker } from '../components/Shell'
 import { ListingCard, ListingImage, StatusPill, UpdatedTime } from '../components/ListingCard'
 
 const LeafletMap = lazy(() => import('../components/LeafletMap'))
@@ -180,13 +180,16 @@ function Hero({ query, onSearch, onVoiceIntent, useNearby, areas, area, onFinder
           <p className="spotlight-kicker">{t('spotlightCustomerKicker')}</p>
           <p className="spotlight-body">{t('spotlightCustomerBody')}</p>
           <div className="spotlight-control">
-            <label className="sort-select spotlight-select"><MapPin size={16} aria-hidden="true" />
-              <select aria-label={t('finderVillageLabel')} value={finderArea} onChange={(event) => setFinderArea(event.target.value)}>
-                <option value="">{t('allAreas')}</option>
-                {areas.map((entry) => <option value={entry.id} key={entry.id}>{localValue(entry, 'name', language)}</option>)}
-              </select>
-              <ChevronDown size={14} aria-hidden="true" />
-            </label>
+            <VillagePicker
+              areas={areas}
+              value={finderArea}
+              onChange={setFinderArea}
+              label={t('finderVillageLabel')}
+              placeholder={t('searchVillagePlaceholder')}
+              allLabel={t('allAreas')}
+              getLabel={(entry) => localValue(entry, 'name', language)}
+              tone="lime"
+            />
           </div>
           <div className="spotlight-actions">
             <button className="button button-lime" type="button"
@@ -218,13 +221,16 @@ function Hero({ query, onSearch, onVoiceIntent, useNearby, areas, area, onFinder
           <p className="spotlight-kicker">{t('spotlightOwnerKicker')}</p>
           <p className="spotlight-body">{t('spotlightOwnerBody')}</p>
           <div className="spotlight-control">
-            <label className="sort-select spotlight-select"><MapPin size={16} aria-hidden="true" />
-              <select aria-label={t('ownerVillageLabel')} value={ownerArea} onChange={(event) => setOwnerArea(event.target.value)}>
-                <option value="">{t('allAreas')}</option>
-                {areas.map((entry) => <option value={entry.id} key={entry.id}>{localValue(entry, 'name', language)}</option>)}
-              </select>
-              <ChevronDown size={14} aria-hidden="true" />
-            </label>
+            <VillagePicker
+              areas={areas}
+              value={ownerArea}
+              onChange={setOwnerArea}
+              label={t('ownerVillageLabel')}
+              placeholder={t('searchVillagePlaceholder')}
+              allLabel={t('allAreas')}
+              getLabel={(entry) => localValue(entry, 'name', language)}
+              tone="cyan"
+            />
           </div>
           <div className="spotlight-actions">
             <Link className="button button-cyan" to={ownerLink(false)}>
@@ -235,6 +241,14 @@ function Hero({ query, onSearch, onVoiceIntent, useNearby, areas, area, onFinder
             </Link>
           </div>
         </article>
+      </div>
+
+      <div className="simple-steps-bar" aria-label={t('discover')}>
+        <span><MapPin size={14} aria-hidden="true" />{t('simpleStep1')}</span>
+        <ChevronRight size={14} className="simple-steps-sep" aria-hidden="true" />
+        <span><Clock3 size={14} aria-hidden="true" />{t('simpleStep2')}</span>
+        <ChevronRight size={14} className="simple-steps-sep" aria-hidden="true" />
+        <span><Store size={14} aria-hidden="true" />{t('simpleStep3')}</span>
       </div>
 
       <div className="district-strip">

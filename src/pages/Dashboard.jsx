@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
   Activity, BadgeCheck, Bell, Check, CheckCircle2, ClipboardList, Clock3, Copy,
-  ExternalLink, Grid2X2, Image as ImageIcon, Mail, MapPin, Phone, Plus, Share2, ShieldCheck, Store, UserRound, X,
+  ExternalLink, Grid2X2, Image as ImageIcon, ImagePlus, Mail, MapPin, Phone, Plus, Share2, ShieldCheck, Store, Trash2, UserRound, X,
 } from 'lucide-react'
 import { useDirectory } from '../lib/directory'
 import { useLanguage } from '../lib/language'
-import { managedBusinesses, onlineApi, supabase } from '../lib/api'
+import { isValidPhoto, managedBusinesses, onlineApi, supabase } from '../lib/api'
 import {
   availability, baseCategories, categoryPalette, createHours, directoryAreas,
   fullTimestamp, indiaWeekday, localValue, matchesArea, statuses, statusLabels,
@@ -159,7 +159,66 @@ function OwnerStatus({ business, busy, onSave }) {
   </div>
 }
 
-function DashboardListing({ business, administrator, busy, onEdit, onRemove, moderate, onStatus, onSaveHours, onPreviewPhoto }) {
+const ownerImageTypes = 'image/jpeg,image/png,image/webp'
+
+function OwnerPhotoManager({ business, category, shopName, busy, onUploadPhotos, onDeletePhoto, onPreviewPhoto }) {
+  const { t } = useLanguage()
+  const [invalidFile, setInvalidFile] = useState(false)
+
+  async function handleFiles(fileList) {
+    const files = [...(fileList || [])]
+    if (!files.length) return
+    const valid = files.filter(isValidPhoto)
+    setInvalidFile(valid.length !== files.length)
+    if (valid.length) await onUploadPhotos(business, valid)
+  }
+
+  return <section className="owner-photo-manager" aria-label={t('photos')}>
+    <div className="panel-heading">
+      <div>
+        <span className="admin-review-label">{t('photos')} ({business.photos.length})</span>
+        <p className="muted owner-photo-hint">{t('ownerPhotosHint')}</p>
+      </div>
+      <label className={'button button-outline upload-button' + (busy ? ' is-busy' : '')}>
+        <ImagePlus size={16} />{t('uploadPhoto')}
+        <input className="sr-only" type="file" multiple accept={ownerImageTypes} disabled={busy}
+          onChange={(event) => { void handleFiles(event.target.files); event.target.value = '' }} />
+      </label>
+    </div>
+    {invalidFile && <Notice error>{t('invalidPhoto')}</Notice>}
+    {business.photos.length > 0 ? (
+      <div className="admin-photo-strip">
+        {business.photos.map((photo) => (
+          <div key={photo.id} className="owner-photo-tile-wrap">
+            <button
+              type="button"
+              className="admin-photo-tile admin-photo-tile-btn"
+              title={t('openFullImage')}
+              aria-label={t('openFullImage')}
+              onClick={() => onPreviewPhoto?.({ url: photo.image_url, name: shopName, category })}
+            >
+              <ListingImage photo={photo} category={category} name={shopName} />
+            </button>
+            <button
+              type="button"
+              className="owner-photo-delete"
+              disabled={busy}
+              title={t('removePhoto')}
+              aria-label={t('removePhoto')}
+              onClick={() => onDeletePhoto(photo)}
+            >
+              <Trash2 size={13} aria-hidden="true" />
+            </button>
+          </div>
+        ))}
+      </div>
+    ) : (
+      <p className="muted status-note">{t('noPhotosUploaded')}</p>
+    )}
+  </section>
+}
+
+function DashboardListing({ business, administrator, busy, onEdit, onRemove, moderate, onStatus, onSaveHours, onPreviewPhoto, onUploadPhotos, onDeletePhoto }) {
   const { t, language } = useLanguage()
   const { categoryMap, now, trustworthy } = useDirectory()
   const [copied, setCopied] = useState(false)
@@ -254,6 +313,15 @@ function DashboardListing({ business, administrator, busy, onEdit, onRemove, mod
           {copied ? <Check size={15} /> : <Copy size={15} />}{t(copied ? 'copiedLink' : 'copyShopLink')}
         </button>
       </div>
+      <OwnerPhotoManager
+        business={business}
+        category={category}
+        shopName={shopName}
+        busy={busy}
+        onUploadPhotos={onUploadPhotos}
+        onDeletePhoto={onDeletePhoto}
+        onPreviewPhoto={onPreviewPhoto}
+      />
       <p className="muted status-note">{t('ownerStatusHint')}</p>
     </>}
   </article>
@@ -787,6 +855,20 @@ export default function Dashboard({ type }) {
     }
   }
 
+  async function handleUploadPhotos(business, files) {
+    await run(async () => {
+      const uploaded = [...(business.photos || [])]
+      for (const file of files) {
+        const added = await api.addPhoto({ id: business.id, photos: uploaded }, file)
+        uploaded.push(added)
+      }
+    }, 'photoUploadedSuccess')
+  }
+
+  async function handleDeletePhoto(photo) {
+    await run(() => api.deletePhoto(photo), 'photoRemovedSuccess')
+  }
+
   async function handleSaveHours(business, opensAt, closesAt) {
     const nextHours = createHours(opensAt, closesAt, 'hours').map((fallback) => {
       const existing = business.hours?.find((entry) => entry.day === fallback.day)
@@ -965,6 +1047,8 @@ export default function Dashboard({ type }) {
             onEdit={() => showEditor(business.id)} onRemove={() => { setFault(false); setRemoving(business) }}
             onStatus={(code) => run(() => api.setStatus(business.id, code), 'statusUpdatedByOwnerSuccess')}
             onSaveHours={handleSaveHours}
+            onUploadPhotos={handleUploadPhotos}
+            onDeletePhoto={handleDeletePhoto}
             onPreviewPhoto={setPhotoPreview}
             moderate={(action) => applyModeration(business.id, action)} />)}</div> : <Empty title={t('nonePending')} />}
         </>}

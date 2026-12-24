@@ -5,7 +5,7 @@ import { isValidPhoto, onlineApi } from '../lib/api'
 import { useDirectory } from '../lib/directory'
 import { localValue, validateOwnerRegistration } from '../lib/domain'
 import { useLanguage } from '../lib/language'
-import { Notice, SignOutButton, ConnectionBadge } from '../components/Shell'
+import { Notice, PasswordInput, SignOutButton, ConnectionBadge } from '../components/Shell'
 
 const imageTypes = 'image/jpeg,image/png,image/webp'
 
@@ -262,15 +262,27 @@ export default function Register() {
               onChange={(e) => setField('closesAt', e.target.value)} />
           </label>
           {!useExistingSession && <>
-            <label>{t('password')} *
-              <input type="password" name="password" autoComplete="new-password" required minLength={8} maxLength={128}
-                value={fields.password} onChange={(e) => setField('password', e.target.value)} />
-              <small>{t('passwordHint')}</small>
-            </label>
-            <label>{t('confirmPassword')} *
-              <input type="password" name="confirmPassword" autoComplete="new-password" required minLength={8} maxLength={128}
-                value={fields.confirmPassword} onChange={(e) => setField('confirmPassword', e.target.value)} />
-            </label>
+            <PasswordInput
+              label={t('enterPasswordLabel')}
+              name="password"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              maxLength={128}
+              value={fields.password}
+              onChange={(e) => setField('password', e.target.value)}
+              hint={t('passwordHint')}
+            />
+            <PasswordInput
+              label={t('confirmPassword')}
+              name="confirmPassword"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              maxLength={128}
+              value={fields.confirmPassword}
+              onChange={(e) => setField('confirmPassword', e.target.value)}
+            />
           </>}
         </div>
 

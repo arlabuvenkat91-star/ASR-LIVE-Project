@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, Clock3, Heart, Info, MapPin, Navigation, Phone, ShieldCheck, Store } from 'lucide-react'
+import { BadgeCheck, Camera, Clock3, Heart, Info, MapPin, Navigation, Phone, ShieldCheck, Store } from 'lucide-react'
 import { m } from 'framer-motion'
 import { useDirectory } from '../lib/directory'
 import { useLanguage } from '../lib/language'
@@ -142,6 +142,11 @@ export function ListingCard({ business, eager }) {
     <div className={'card-image' + (showMedia ? '' : ' card-image-compact')}>
       {showMedia && <Link to={'/business/' + business.id} className="card-image-link" aria-label={name}>
         <ListingImage photo={business.photos[0]} name={name} category={category} eager={eager} />
+        {business.photos.length > 0 && (
+          <span className="card-photo-badge" aria-label={business.photos.length + ' ' + t('photos')}>
+            <Camera size={12} aria-hidden="true" />{business.photos.length}
+          </span>
+        )}
       </Link>}
       <div className="card-status"><StatusPill code={availability(business, now, trustworthy)} /></div>
       <SavedButton business={business} />
