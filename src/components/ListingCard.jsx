@@ -8,7 +8,7 @@ import {
   availability, computeTrustScore, directionsUrl, distanceKm, fullTimestamp, hoursLabel, indiaWeekday, localValue,
   statusLabels, timestampLabel,
 } from '../lib/domain'
-import { categoryIcons } from './icons'
+import { getCategoryIcon } from './icons'
 import { Modal, Pending } from './Shell'
 
 const LeafletMap = lazy(() => import('./LeafletMap'))
@@ -23,7 +23,7 @@ export function StatusPill({ code }) {
 
 export function ListingImage({ photo, name, category, eager = false }) {
   const [failedSource, setFailedSource] = useState(null)
-  const Icon = categoryIcons[category?.icon] || Store
+  const Icon = getCategoryIcon(category)
   const source = photo?.image_url
   return source && failedSource !== source
     ? <img src={source} alt={name} loading={eager ? 'eager' : 'lazy'} decoding="async"
@@ -137,7 +137,7 @@ export function ListingCard({ business, eager }) {
   const today = business.hours.find((item) => item.day === indiaWeekday(now))
   const distance = distanceKm(business, origin)
   const statusCode = availability(business, now, trustworthy)
-  const Icon = categoryIcons[category?.icon] || Store
+  const Icon = getCategoryIcon(category)
   const locationText = [village || mandal, Number.isFinite(distance) ? new Intl.NumberFormat(locale, { maximumFractionDigits: 1, style: 'unit', unit: 'kilometer' }).format(distance) : ''].filter(Boolean).join(' · ')
   return <m.article className="listing-card" initial={showMedia && { opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }}
     transition={{ duration: 0.22 }}>

@@ -513,6 +513,9 @@ const text = {
   footerDistrict: ['ASR District (AP, India)', 'ఏఎస్‌ఆర్ జిల్లా (ఆంధ్రప్రదేశ్)', 'एएसआर ज़िला (आंध्र प्रदेश)'],
   footerSupport: ['Support Local Business', 'స్థానిక వ్యాపారాలకు తోడుగా', 'स्थानीय व्यापार को समर्थन'],
   allRightsReserved: ['© 2026 ASR LIVE. All rights reserved.', '© 2026 ASR LIVE. సర్వ హక్కులు ప్రత్యేకించబడినవి.', '© 2026 ASR LIVE. सर्वाधिकार सुरक्षित।'],
+  followAlertCategoriesTitle: ['Browse shop types for alerts', 'అలర్ట్‌ల కోసం దుకాణ రకాలు', 'अलर्ट के लिए दुकान के प्रकार'],
+  wholesaleStallsFilter: ['Wholesale Stalls', 'హోల్‌సేల్ స్టాల్స్', 'थोक स्टॉल'],
+  followCategoriesHint: ['Tap any shop type below to view shops and follow them for live OPEN / CLOSED alerts.', 'లైవ్ OPEN / CLOSED అలర్ట్‌ల కోసం కింది దుకాణ రకాన్ని నొక్కి ఫాలో చేయండి.', 'लाइव OPEN / CLOSED अलर्ट के लिए नीचे किसी भी दुकान प्रकार पर टैप करके फ़ॉलो करें।'],
 }
 
 const LanguageContext = createContext(null)

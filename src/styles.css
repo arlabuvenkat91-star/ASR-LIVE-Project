@@ -344,18 +344,34 @@ select option, select optgroup { background: #fff; color: var(--ink); }
 .tone-lavender { background: #f3e8ff; color: #7e22ce; }
 .tone-amber { background: #fef3c7; color: #b45309; }
 .tone-teal { background: #ccfbf1; color: #0f766e; }
+.tone-aqua { background: #cffafe; color: #0e7490; }
+.tone-lilac { background: #ede9fe; color: #6d28d9; }
+.tone-blue { background: #dbeafe; color: #1d4ed8; }
 .tone-slate { background: #e2e8f0; color: #334155; }
 
 /* Follow Alerts Banner */
 .follow-banner {
-  margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 12px; padding: 12px 16px; border-radius: 14px;
+  margin-top: 18px; display: grid; gap: 12px; padding: 14px 16px; border-radius: 14px;
   background: #eff6ff; border: 1px solid #bfdbfe; color: var(--navy);
+}
+.follow-banner-top {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
 }
 .follow-banner-main { display: flex; align-items: center; gap: 10px; }
 .follow-bell { color: var(--blue); }
 .follow-banner-main p { margin: 2px 0 0; font-size: .84rem; color: var(--ink-soft); }
 .follow-banner-actions { display: flex; align-items: center; gap: 8px; }
+.follow-alert-chips-wrap { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid #dbeafe; }
+.follow-alert-chips-title { font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--blue); }
+.follow-alert-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.follow-alert-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px;
+  border: 1px solid #c7d9f6; background: #fff; color: var(--navy);
+  font-size: .78rem; font-weight: 700; transition: background-color 140ms, border-color 140ms, color 140ms;
+}
+.follow-alert-chip:hover { background: var(--blue); border-color: var(--blue); color: #fff; }
+.follow-alert-chip.is-wholesale { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+.follow-alert-chip.is-wholesale:hover { background: #f59e0b; color: #fff; }
 
 /* OPEN RIGHT NOW Navy Header Bar */
 .home-section { margin-top: 24px; }

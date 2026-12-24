@@ -42,9 +42,23 @@ export const baseCategories = [
   ['hardware', 'Hardware Shops', 'హార్డ్‌వేర్ దుకాణాలు', 'हार्डवेयर दुकानें', 'hardware', 'aqua'],
   ['auto', 'Automobile Services', 'వాహన సేవలు', 'ऑटोमोबाइल सेवाएँ', 'auto', 'blue'],
   ['repair', 'Repair Centers', 'మరమ్మత్తు కేంద్రాలు', 'मरम्मत केंद्र', 'repair', 'mint'],
+  ['slippers', 'Slippers Shop', 'చెప్పుల దుకాణం', 'चप्पल दुकान', 'clothing', 'blue'],
+  ['xerox', 'Xerox & Printing', 'జిరాక్స్ షాప్', 'ज़ेरॉक्स और प्रिंटिंग', 'electronics', 'aqua'],
+  ['beauty-parlour', 'Beauty Parlour', 'బ్యూటీ పార్లర్', 'ब्यूटी पार्लर', 'salons', 'rose'],
+  ['enterprises', 'Enterprises', 'ఎంటర్‌ప్రైజెస్ షాప్', 'एंटरप्राइजेज़', 'other', 'lavender'],
+  ['tailor', 'Tailor Shop', 'టైలర్ షాప్', 'दर्ज़ी दुकान', 'clothing', 'lilac'],
+  ['kirana', 'Kirana Shop', 'కిరాణా షాప్', 'किराना दुकान', 'grocery', 'lime'],
+  ['pan-shop', 'Pan Shop', 'పాన్ షాప్', 'पान दुकान', 'coffee', 'mint'],
+  ['mechanic', 'Mechanic Shop', 'మెకానిక్ షాప్', 'मैकेनिक दुकान', 'repair', 'blue'],
+  ['watches', 'Watches Shop', 'గడియారాల షాప్', 'घड़ी की दुकान', 'other', 'aqua'],
+  ['chicken-mutton', 'Chicken & Mutton', 'చికెన్ & మటన్ షాప్', 'चिकन और मटन दुकान', 'restaurants', 'peach'],
+  ['jewellery', 'Jewellery Shop', 'నగల దుకాణం', 'ज्वेलरी दुकान', 'other', 'lilac'],
+  ['agriculture', 'Agriculture Shop', 'వ్యవసాయ దుకాణం', 'कृषि सामग्री दुकान', 'produce', 'mint'],
+  ['fast-food', 'Fast Food Center', 'ఫాస్ట్ ఫుడ్ సెంటర్', 'फ़ास्ट फ़ूड सेंटर', 'restaurants', 'peach'],
+  ['wholesale', 'Wholesale Stalls', 'హోల్‌సేల్ స్టాల్స్', 'थोक स्टॉल', 'supermarkets', 'lavender'],
   ['other', 'Other Local Businesses', 'ఇతర స్థానిక వ్యాపారాలు', 'अन्य स्थानीय दुकानें', 'other', 'lavender'],
 ].map(([id, name, name_te, name_hi, icon, tone], index) => ({
-  id, name, name_te, name_hi, icon, tone, position: index * 10, active: true,
+  id, name, name_te, name_hi, icon, tone, position: id === 'other' ? 990 : index * 10, active: true,
 }))
 
 export const locationNames = {
@@ -261,6 +275,20 @@ const voiceCategoryAliases = {
   coffee: ['coffee', 'tea', 'cafe', 'కాఫీ', 'టీ', 'కేఫ్', 'कॉफी', 'चाय', 'कैफे'],
   bakeries: ['bakery', 'cake', 'bread', 'బేకరీ', 'केक', 'बेकरी'],
   hotels: ['guesthouse', 'stay', 'lodge', 'room', 'బస', 'లాడ్జి', 'होटल', 'लॉज'],
+  slippers: ['slipper', 'slippers', 'footwear', 'chappal', 'sandals', 'shoes', 'చెప్పుల', 'చెప్పులు', 'चप्पल', 'जूते'],
+  xerox: ['xerox', 'x-rax', 'print', 'printing', 'photocopy', 'జిరాక్స్', 'ప్రింట్', 'ज़ेरॉक्स', 'प्रिंट'],
+  'beauty-parlour': ['beauty', 'parlour', 'parlor', 'makeup', 'బ్యూటీ', 'పార్లర్', 'ब्यूटी', 'पार्लर'],
+  enterprises: ['enterprise', 'enterprises', 'ఎంటర్‌ప్రైజెస్', 'एंटरप्राइजेज़'],
+  tailor: ['tailor', 'stitching', 'blouse', 'టైలర్', 'కుట్టు', 'दर्जी', 'सिलाई'],
+  kirana: ['kirana', 'general', 'provision', 'కిరాణా', 'किराना'],
+  'pan-shop': ['pan', 'paan', 'betel', 'పాన్', 'पान'],
+  mechanic: ['mechanic', 'puncture', 'garage', 'bike repair', 'మెకానిక్', 'मैकेनिक', 'गैरेज'],
+  watches: ['watch', 'watches', 'clock', 'గడియారం', 'గడియారాల', 'घड़ी'],
+  'chicken-mutton': ['chicken', 'mutton', 'meat', 'non veg', 'చికెన్', 'మటన్', 'మాంసం', 'चिकन', 'मटन'],
+  jewellery: ['jewellery', 'jewelry', 'gold', 'silver', 'నగల', 'బంగారం', 'ज्वेलरी', 'सोना'],
+  agriculture: ['agriculture', 'seeds', 'fertilizer', 'pesticide', 'farm', 'వ్యవసాయ', 'ఎరువులు', 'విత్తనాలు', 'कृषि', 'खाद', 'बीज'],
+  'fast-food': ['fast food', 'noodles', 'manchurian', 'fried rice', 'snacks', 'ఫాస్ట్ ఫుడ్', 'फ़ास्ट फ़ूड'],
+  wholesale: ['wholesale', 'whole sale', 'whole sell', 'stalls', 'bulk', 'హోల్‌సేల్', 'స్టాల్స్', 'थोक'],
 }
 
 export function parseVoiceQuery(transcript, categories = [], businesses = []) {

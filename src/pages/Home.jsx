@@ -9,7 +9,7 @@ import {
   availability, closedStatuses, directoryAreas, filterBusinesses, hasPoint,
   localValue, localeForLanguage, matchesArea, MEDICAL_CATEGORY, parseVoiceQuery, statusLabels,
 } from '../lib/domain'
-import { categoryIcons } from '../components/icons'
+import { getCategoryIcon } from '../components/icons'
 import { DirectoryNotice, Empty, Notice, Pending, VillagePicker } from '../components/Shell'
 import { ListingCard, ListingImage, StatusPill, UpdatedTime } from '../components/ListingCard'
 
@@ -132,28 +132,69 @@ function Hero({ query, onSearch, onVoiceIntent, areas, area, onAreaChange, busin
   </section>
 }
 
-function FollowAlertsBanner() {
+const alertShopCategoryIds = [
+  'slippers',
+  'xerox',
+  'beauty-parlour',
+  'enterprises',
+  'tailor',
+  'kirana',
+  'pan-shop',
+  'mechanic',
+  'watches',
+  'chicken-mutton',
+  'jewellery',
+  'agriculture',
+  'fast-food',
+  'wholesale',
+]
+
+function FollowAlertsBanner({ categories, onSelectCategory, showCategoryPicker = false }) {
   const { t, language } = useLanguage()
   const { saved, alerts, dismissAlerts, browserAlerts, enableBrowserAlerts } = useDirectory()
-  if (!saved.size && !alerts.length) return null
+  if (!saved.size && !alerts.length && !showCategoryPicker) return null
+  const alertCategories = alertShopCategoryIds
+    .map((id) => categories.find((entry) => entry.id === id))
+    .filter(Boolean)
   return <div className="follow-banner">
-    <div className="follow-banner-main">
-      <Bell size={18} className="follow-bell" aria-hidden="true" />
-      <div>
-        <strong>{t('followUpdatesTitle')}</strong>
-        {alerts.length > 0 ? <p>{alerts.map((entry) => `${localValue(entry, 'name', language)} ${t('statusChangedAlert')} ${t(statusLabels[entry.code] || statusLabels.unconfirmed)}`).join(' · ')}</p>
-          : <p>{t('noSavedHint')}</p>}
+    <div className="follow-banner-top">
+      <div className="follow-banner-main">
+        <Bell size={18} className="follow-bell" aria-hidden="true" />
+        <div>
+          <strong>{t('followUpdatesTitle')}</strong>
+          {alerts.length > 0 ? <p>{alerts.map((entry) => `${localValue(entry, 'name', language)} ${t('statusChangedAlert')} ${t(statusLabels[entry.code] || statusLabels.unconfirmed)}`).join(' · ')}</p>
+            : <p>{t('followCategoriesHint')}</p>}
+        </div>
+      </div>
+      <div className="follow-banner-actions">
+        {!browserAlerts && typeof Notification !== 'undefined' && (
+          <button type="button" className="button button-outline" onClick={() => void enableBrowserAlerts()}>
+            {t('enableBrowserAlerts')}
+          </button>
+        )}
+        {browserAlerts && <span className="quiet-badge">{t('alertsActive')}</span>}
+        {alerts.length > 0 && <button type="button" className="text-button" onClick={dismissAlerts}>{t('close')}</button>}
       </div>
     </div>
-    <div className="follow-banner-actions">
-      {!browserAlerts && typeof Notification !== 'undefined' && (
-        <button type="button" className="button button-outline" onClick={() => void enableBrowserAlerts()}>
-          {t('enableBrowserAlerts')}
-        </button>
-      )}
-      {browserAlerts && <span className="quiet-badge">{t('alertsActive')}</span>}
-      {alerts.length > 0 && <button type="button" className="text-button" onClick={dismissAlerts}>{t('close')}</button>}
-    </div>
+    {alertCategories.length > 0 && (
+      <div className="follow-alert-chips-wrap">
+        <span className="follow-alert-chips-title">{t('followAlertCategoriesTitle')}</span>
+        <div className="follow-alert-chips">
+          {alertCategories.map((cat) => {
+            const Icon = getCategoryIcon(cat)
+            return <button
+              key={cat.id}
+              type="button"
+              className={'follow-alert-chip' + (cat.id === 'wholesale' ? ' is-wholesale' : '')}
+              onClick={() => onSelectCategory(cat.id)}
+            >
+              <Icon size={14} aria-hidden="true" />
+              <span>{localValue(cat, 'name', language)}</span>
+            </button>
+          })}
+        </div>
+      </div>
+    )}
   </div>
 }
 
@@ -181,7 +222,7 @@ function Categories({ items, selected, onSelect }) {
     <div className="category-strip-card">
       <div className="category-grid" id="category-tiles" data-expanded={expanded}>
         {visible.map((category) => {
-          const Icon = categoryIcons[category.icon] || Store
+          const Icon = getCategoryIcon(category)
           const active = selected === category.id
           return <button className={'category-tile' + (active ? ' category-selected' : '')} type="button" key={category.id}
             aria-pressed={active} onClick={() => onSelect(active ? '' : category.id)}>
@@ -350,7 +391,11 @@ export default function Home() {
     />
     <div className="container home-body">
       {locationError && <div className="home-notice"><Notice error>{t(geolocation)}</Notice></div>}
-      <FollowAlertsBanner />
+      <FollowAlertsBanner
+        categories={categoryItems}
+        showCategoryPicker={filter === 'saved'}
+        onSelectCategory={(id) => change({ category: id, q: '', status: 'all' })}
+      />
       <Categories items={categoryItems} selected={category} onSelect={(id) => change({ category: id, q: '', status: 'all' })} />
 
       <section className="home-section directory-section" id="directory" aria-labelledby="directory-heading">
@@ -380,6 +425,14 @@ export default function Home() {
                 className={'filter-pill' + (filter === id ? ' filter-active' : '')} onClick={() => change({ status: id })}>
                 {Icon && <Icon size={14} />}{t(label)}
               </button>)}
+              <button
+                type="button"
+                aria-pressed={category === 'wholesale'}
+                className={'filter-pill' + (category === 'wholesale' ? ' filter-active' : '')}
+                onClick={() => change({ category: category === 'wholesale' ? '' : 'wholesale', status: 'all' })}
+              >
+                {t('wholesaleStallsFilter')}
+              </button>
               {category && <button className="filter-pill category-filter" type="button" onClick={() => change({ category: '' })}
                 aria-label={t('clearFilters') + ' · ' + (categoryLabel || category)}><X size={14} />{categoryLabel || category}</button>}
               {area && <button className="filter-pill category-filter" type="button" onClick={() => change({ area: '' })}
