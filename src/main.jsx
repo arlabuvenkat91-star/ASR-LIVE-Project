@@ -10,7 +10,7 @@ import '@fontsource/noto-sans-telugu/telugu-600.css'
 import '@fontsource/noto-sans-telugu/telugu-700.css'
 import { LanguageProvider } from './lib/language'
 import { DirectoryProvider } from './lib/directory'
-import { Footer, Header, Pending, MissingPage, WelcomeInvite } from './components/Shell'
+import { Footer, Header, MobileBottomNav, Pending, MissingPage, WelcomeInvite } from './components/Shell'
 import Business from './pages/Business'
 import Home from './pages/Home'
 import './styles.css'
@@ -59,6 +59,7 @@ function App() {
               </Routes>
             </Suspense>
             <Footer />
+            <MobileBottomNav />
           </BrowserRouter>
         </DirectoryProvider>
       </LanguageProvider>

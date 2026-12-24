@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Bell, ChevronDown, ChevronRight, Clock3, Cross, Grid2X2, Heart, List, LocateFixed, Map, MapPin, Mic, MicOff, Plus, Search, Store, X,
+  ArrowRight, Bell, CheckCircle2, ChevronDown, Clock3, Cross, Heart, List, Map, MapPin, Mic, MicOff, MoreHorizontal, Search, Store, X,
 } from 'lucide-react'
 import { useDirectory } from '../lib/directory'
 import { useLanguage } from '../lib/language'
@@ -25,34 +25,16 @@ const filters = [
 ]
 const pageSize = 9
 
-function Hero({ query, onSearch, onVoiceIntent, useNearby, areas, area, onFinderAction, businesses, categories, now, openCount, categoryCount, trustworthy }) {
-  const { t, language, locale } = useLanguage()
-  const { geolocation, showMedia } = useDirectory()
+function Hero({ query, onSearch, onVoiceIntent, areas, area, onAreaChange, businesses, categories }) {
+  const { t, language } = useLanguage()
+  const { showMedia } = useDirectory()
   const [draft, setDraft] = useState(query)
-  const [finderArea, setFinderArea] = useState(area)
-  const [ownerArea, setOwnerArea] = useState('')
   const [listening, setListening] = useState(false)
   const [voiceNote, setVoiceNote] = useState('')
   const recognitionRef = useRef(null)
 
   useEffect(() => setDraft(query), [query])
-  useEffect(() => setFinderArea(area), [area])
   useEffect(() => () => recognitionRef.current?.stop?.(), [])
-
-  const number = new Intl.NumberFormat(locale)
-  const count = businesses.length
-  const finderMatches = useMemo(() => businesses.filter((item) => matchesArea(item, finderArea)), [businesses, finderArea])
-  const finderOpenCount = useMemo(() => finderMatches.filter((item) => availability(item, now, trustworthy) === 'open').length, [finderMatches, now, trustworthy])
-  const finderClosedCount = useMemo(() => finderMatches.filter((item) => closedStatuses.includes(availability(item, now, trustworthy))).length, [finderMatches, now, trustworthy])
-  const ownerMatchesCount = useMemo(() => businesses.filter((item) => matchesArea(item, ownerArea)).length, [businesses, ownerArea])
-
-  const ownerLink = (add = false) => {
-    const queryParams = new URLSearchParams()
-    if (ownerArea) queryParams.set('village', ownerArea)
-    if (add) queryParams.set('add', '1')
-    const search = queryParams.toString()
-    return search ? '/owner?' + search : '/owner'
-  }
 
   function toggleVoiceSearch() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
@@ -90,171 +72,62 @@ function Hero({ query, onSearch, onVoiceIntent, useNearby, areas, area, onFinder
   return <section className="hero-band" aria-labelledby="hero-heading">
     {showMedia && <img src="/images/eastern-ghats.jpg" alt="" className="hero-photo" fetchPriority="high" />}
     <div className="hero-shade" />
-    <div className="hero-grid" aria-hidden="true" />
-    <div className="hero-aurora" aria-hidden="true" />
     <div className="container hero-inner">
-      <div className="hero-top">
-        <div className="hero-content">
-          <div className="hero-badges">
-            <span className="hero-brand-pill"><span className="live-dot" aria-hidden="true" />ASR <strong>LIVE</strong></span>
-            <span className="hero-region"><MapPin size={14} strokeWidth={2.2} />{t('region')}</span>
-          </div>
-          <h1 id="hero-heading">{t('heroFirst')} <em>{t('heroLast')}</em></h1>
-          <p className="hero-description">{t('heroDescription')}</p>
-          <form className="hero-search" role="search" onSubmit={(event) => { event.preventDefault(); onSearch(draft.trim()) }}>
-            <Search size={20} strokeWidth={2} className="search-icon" aria-hidden="true" />
-            <input type="search" maxLength={150} aria-label={t('search')} placeholder={t('searchPlaceholder')} value={draft}
-              onChange={(event) => setDraft(event.target.value)} />
-            {draft && <button className="icon-button search-clear" type="button" aria-label={t('clearSearch')}
-              onClick={() => { setDraft(''); setVoiceNote(''); if (query) onSearch('') }}><X size={16} /></button>}
-            <button
-              className={'icon-button voice-button' + (listening ? ' is-listening' : '')}
-              type="button"
-              aria-label={t('voiceSearch')}
-              title={t('voiceSearch')}
-              onClick={toggleVoiceSearch}
-            >
-              {listening ? <MicOff size={18} /> : <Mic size={18} />}
-            </button>
-            <button className="button button-cta hero-submit" type="submit">
-              <span>{t('search')}</span>
-              <span className="cta-chevron" aria-hidden="true"><ChevronRight size={15} /></span>
-            </button>
-          </form>
-          <div className="voice-hint-row">
-            {listening
-              ? <span className="voice-live-status"><Mic size={13} />{t('voiceListening')}</span>
-              : voiceNote
-                ? <span className="voice-live-status">{voiceNote}</span>
-                : <button type="button" className="voice-example-chip" onClick={() => {
-                    const sample = language === 'te'
-                      ? 'పాడేరు లో ఓపెన్ లో ఉన్న మెడికల్ షాప్స్ చూపించు'
-                      : language === 'hi'
-                        ? 'पदेरु में खुली मेडिकल दुकान दिखाओ'
-                        : 'open medical shops in Paderu'
-                    setDraft(sample)
-                    setVoiceNote(`“${sample}”`)
-                    onVoiceIntent(parseVoiceQuery(sample, categories, businesses))
-                  }}><Mic size={13} />{t('voiceExample')}</button>}
-          </div>
-          <div className="hero-action-bar">
-            <button className="button button-white" type="button" onClick={useNearby} disabled={geolocation === 'findingLocation'}>
-              <LocateFixed size={15} />
-              <span>{t(geolocation === 'findingLocation' ? geolocation : 'useLocation')}</span>
-              <ChevronRight size={15} aria-hidden="true" />
-            </button>
-            <button className="button button-emerald-outline" type="button"
-              onClick={() => onFinderAction({ area: finderArea, category: MEDICAL_CATEGORY, status: 'open', q: '', view: '' })}>
-              <Cross size={15} /><span>{t('medicalFinder')}</span>
-            </button>
-            <button className="button button-emerald-outline" type="button"
-              onClick={() => onFinderAction({ area: finderArea, status: 'all', category: '', q: '', view: 'map' })}>
-              <Map size={15} /><span>{t('mapView')}</span>
-            </button>
-          </div>
+      <div className="hero-copy">
+        <h1 id="hero-heading">
+          {t('heroTitleStart')}{' '}
+          <em className="hero-open-highlight">{t('heroTitleOpen')}</em>{' '}
+          {t('heroTitleEnd')}
+        </h1>
+        <p className="hero-description">{t('heroSubSimple')}</p>
+      </div>
+
+      <form className="hero-search-pill" role="search" onSubmit={(event) => { event.preventDefault(); onSearch(draft.trim(), area) }}>
+        <div className="hero-search-input-wrap">
+          <Search size={19} strokeWidth={2.2} className="search-icon" aria-hidden="true" />
+          <input
+            type="search"
+            maxLength={150}
+            aria-label={t('search')}
+            placeholder={t('searchPlaceholder')}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          {draft && <button className="icon-button search-clear" type="button" aria-label={t('clearSearch')}
+            onClick={() => { setDraft(''); setVoiceNote(''); if (query) onSearch('', area) }}><X size={16} /></button>}
+          <button
+            className={'icon-button voice-button' + (listening ? ' is-listening' : '')}
+            type="button"
+            aria-label={t('voiceSearch')}
+            title={t('voiceSearch')}
+            onClick={toggleVoiceSearch}
+          >
+            {listening ? <MicOff size={17} /> : <Mic size={17} />}
+          </button>
         </div>
-        <button type="button" className="hero-trust"
-          onClick={() => onFinderAction({ area: '', status: 'open', category: '', q: '', view: '' })}>
-          <span className="hero-trust-pulse" aria-hidden="true"><span /></span>
-          <div className="hero-trust-meta">
-            <span className="hero-trust-kicker">{t('liveLabel')}</span>
-            <span className="hero-trust-label">{t('openRightNow')}</span>
-            <span className="hero-trust-sub">{number.format(count)} {t('shopsListed')}</span>
-          </div>
-          <strong className="hero-trust-score">{trustworthy ? number.format(openCount) : '—'}</strong>
+        <span className="hero-search-divider" aria-hidden="true" />
+        <div className="hero-search-village">
+          <VillagePicker
+            areas={areas}
+            value={area}
+            onChange={(nextArea) => onAreaChange(nextArea)}
+            label={t('selectArea')}
+            placeholder={t('asrShort')}
+            allLabel={t('allAreas')}
+            getLabel={(entry) => localValue(entry, 'name', language)}
+            tone="hero"
+          />
+        </div>
+        <button className="button button-yellow hero-search-btn" type="submit">
+          <Search size={18} strokeWidth={2.4} aria-hidden="true" />
+          <span>{t('search')}</span>
         </button>
-      </div>
-
-      <div className="hero-spotlights">
-        <article className="spotlight-card spotlight-lime">
-          <div className="spotlight-head">
-            <h2>{t('spotlightCustomerTitle')}</h2>
-            <span className="spotlight-count spotlight-count-lime">
-              {trustworthy ? `${number.format(finderOpenCount)} ${t('openNow')} · ${number.format(finderClosedCount)} ${t('filterClosed')}` : `${number.format(finderMatches.length)} ${t('shopsListed')}`}
-            </span>
-          </div>
-          <div className="spotlight-rule" aria-hidden="true">
-            <span className="spotlight-line" />
-            <span className="spotlight-badge badge-lime"><Search size={18} strokeWidth={2.3} /></span>
-          </div>
-          <p className="spotlight-kicker">{t('spotlightCustomerKicker')}</p>
-          <p className="spotlight-body">{t('spotlightCustomerBody')}</p>
-          <div className="spotlight-control">
-            <VillagePicker
-              areas={areas}
-              value={finderArea}
-              onChange={setFinderArea}
-              label={t('finderVillageLabel')}
-              placeholder={t('searchVillagePlaceholder')}
-              allLabel={t('allAreas')}
-              getLabel={(entry) => localValue(entry, 'name', language)}
-              tone="lime"
-            />
-          </div>
-          <div className="spotlight-actions">
-            <button className="button button-lime" type="button"
-              onClick={() => onFinderAction({ area: finderArea, status: 'open', category: '', q: '', view: '' })}>
-              <span>{t('openNow')}</span><ChevronRight size={15} aria-hidden="true" />
-            </button>
-            <button className="button button-outline" type="button"
-              onClick={() => onFinderAction({ area: finderArea, status: 'closed', category: '', q: '', view: '' })}>
-              <span>{t('filterClosed')}</span>
-            </button>
-            <button className="button button-outline" type="button"
-              onClick={() => onFinderAction({ area: finderArea, category: MEDICAL_CATEGORY, status: 'open', q: '', view: '' })}>
-              <Cross size={15} /><span>{t('medicalFinderShort')}</span>
-            </button>
-          </div>
-        </article>
-
-        <article className="spotlight-card spotlight-cyan">
-          <div className="spotlight-head">
-            <h2>{t('spotlightOwnerTitle')}</h2>
-            <span className="spotlight-count spotlight-count-cyan">
-              {number.format(ownerMatchesCount)} {t('shopsListed')}
-            </span>
-          </div>
-          <div className="spotlight-rule" aria-hidden="true">
-            <span className="spotlight-line" />
-            <span className="spotlight-badge badge-cyan"><Store size={18} strokeWidth={2.2} /></span>
-          </div>
-          <p className="spotlight-kicker">{t('spotlightOwnerKicker')}</p>
-          <p className="spotlight-body">{t('spotlightOwnerBody')}</p>
-          <div className="spotlight-control">
-            <VillagePicker
-              areas={areas}
-              value={ownerArea}
-              onChange={setOwnerArea}
-              label={t('ownerVillageLabel')}
-              placeholder={t('searchVillagePlaceholder')}
-              allLabel={t('allAreas')}
-              getLabel={(entry) => localValue(entry, 'name', language)}
-              tone="cyan"
-            />
-          </div>
-          <div className="spotlight-actions">
-            <Link className="button button-cyan" to={ownerLink(false)}>
-              <Store size={15} /><span>{t('manageMyShop')}</span><ChevronRight size={15} aria-hidden="true" />
-            </Link>
-            <Link className="button button-outline" to="/register">
-              <Plus size={15} /><span>{t('addYourShop')}</span>
-            </Link>
-          </div>
-        </article>
-      </div>
-
-      <div className="simple-steps-bar" aria-label={t('discover')}>
-        <span><MapPin size={14} aria-hidden="true" />{t('simpleStep1')}</span>
-        <ChevronRight size={14} className="simple-steps-sep" aria-hidden="true" />
-        <span><Clock3 size={14} aria-hidden="true" />{t('simpleStep2')}</span>
-        <ChevronRight size={14} className="simple-steps-sep" aria-hidden="true" />
-        <span><Store size={14} aria-hidden="true" />{t('simpleStep3')}</span>
-      </div>
-
-      <div className="district-strip">
-        <p className="district-strip-label">{t('districtStripLabel')}</p>
-        <DirectoryStats count={count} open={trustworthy ? openCount : null} categories={categoryCount} />
-      </div>
+      </form>
+      {(listening || voiceNote) && (
+        <div className="voice-hint-row">
+          <span className="voice-live-status">{listening ? <><Mic size={13} />{t('voiceListening')}</> : voiceNote}</span>
+        </div>
+      )}
     </div>
   </section>
 }
@@ -303,24 +176,32 @@ function DirectoryStats({ count, open, categories }) {
 function Categories({ items, selected, onSelect }) {
   const [expanded, setExpanded] = useState(false)
   const { t, language } = useLanguage()
-  return <section className="home-section category-section" id="categories" aria-labelledby="categories-heading">
-    <div className="section-heading">
-      <h2 id="categories-heading">{t('browseCategories')}</h2>
-      {items.length > 8 && <button className="text-button" type="button" aria-expanded={expanded}
-        aria-controls="category-tiles" onClick={() => setExpanded(!expanded)}>
-        {t(expanded ? 'fewerCategories' : 'viewAllCategories')}<ChevronDown size={17} className={expanded ? 'rotate-180' : ''} />
-      </button>}
-    </div>
-    <div className="category-grid" id="category-tiles" data-expanded={expanded}>
-      {(expanded ? items : items.slice(0, 8)).map((category) => {
-        const Icon = categoryIcons[category.icon] || Store
-        const active = selected === category.id
-        return <button className={'category-tile' + (active ? ' category-selected' : '')} type="button" key={category.id}
-          aria-pressed={active} onClick={() => onSelect(active ? '' : category.id)}>
-          <span className={'category-icon tone-' + category.tone}><Icon size={25} strokeWidth={1.75} /></span>
-          <span>{localValue(category, 'name', language)}</span>
-        </button>
-      })}
+  const visible = expanded ? items : items.slice(0, 11)
+  return <section className="floating-categories" id="categories" aria-label={t('browseCategories')}>
+    <div className="category-strip-card">
+      <div className="category-grid" id="category-tiles" data-expanded={expanded}>
+        {visible.map((category) => {
+          const Icon = categoryIcons[category.icon] || Store
+          const active = selected === category.id
+          return <button className={'category-tile' + (active ? ' category-selected' : '')} type="button" key={category.id}
+            aria-pressed={active} onClick={() => onSelect(active ? '' : category.id)}>
+            <span className={'category-icon tone-' + category.tone}><Icon size={24} strokeWidth={2} /></span>
+            <span className="category-label">{localValue(category, 'name', language)}</span>
+          </button>
+        })}
+        {items.length > 7 && (
+          <button
+            className={'category-tile category-more-tile' + (expanded ? ' category-selected' : '')}
+            type="button"
+            aria-expanded={expanded}
+            aria-controls="category-tiles"
+            onClick={() => setExpanded(!expanded)}
+          >
+            <span className="category-icon tone-slate"><MoreHorizontal size={22} strokeWidth={2.3} /></span>
+            <span className="category-label">{t(expanded ? 'fewerCategories' : 'moreLabel')}</span>
+          </button>
+        )}
+      </div>
     </div>
   </section>
 }
@@ -328,9 +209,12 @@ function Categories({ items, selected, onSelect }) {
 function RecentListings({ businesses }) {
   const { t, language } = useLanguage()
   const { categoryMap, now, trustworthy, showMedia } = useDirectory()
-  return <section className="home-section recent-section" aria-labelledby="recent-heading">
-    <div className="section-heading"><h2 id="recent-heading">{t('recentlyUpdated')}</h2>
-      <Link className="text-button" to="/?status=all&sort=recent#directory">{t('seeAll')}</Link>
+  return <div className="recent-column">
+    <div className="recent-head">
+      <h2 id="recent-heading"><Clock3 size={20} className="recent-head-icon" aria-hidden="true" />{t('recentlyUpdated')}</h2>
+      <Link className="recent-view-all" to="/?status=all&sort=recent#directory">
+        {t('viewAllArrow')} <ArrowRight size={15} aria-hidden="true" />
+      </Link>
     </div>
     <div className="recent-grid">
       {businesses.map((business) => {
@@ -339,13 +223,35 @@ function RecentListings({ businesses }) {
           {showMedia && <div className="recent-photo"><ListingImage photo={business.photos[0]} name="" category={category} /></div>}
           <div className="recent-text">
             <span className="recent-name">{localValue(business, 'name', language)}</span>
-            <UpdatedTime business={business} />
-            <div className="recent-status"><StatusPill code={availability(business, now, trustworthy)} /></div>
+            <div className="recent-meta">
+              <StatusPill code={availability(business, now, trustworthy)} />
+              <UpdatedTime business={business} />
+            </div>
           </div>
         </Link>
       })}
     </div>
-  </section>
+  </div>
+}
+
+function OwnerBannerCard() {
+  const { t } = useLanguage()
+  return <aside className="owner-banner-card" aria-label={t('shopOwnerBannerTitle')}>
+    <div className="owner-banner-art" aria-hidden="true">
+      <span className="owner-banner-store"><Store size={38} strokeWidth={1.7} /></span>
+      <span className="owner-banner-check"><CheckCircle2 size={20} strokeWidth={2.5} /></span>
+    </div>
+    <div className="owner-banner-text">
+      <h2>{t('shopOwnerBannerTitle')}</h2>
+      <p>{t('shopOwnerBannerSub')}</p>
+      <div className="owner-banner-actions">
+        <Link to="/owner" className="button button-navy">
+          <span>{t('updateNowBtn')}</span><ArrowRight size={15} aria-hidden="true" />
+        </Link>
+        <Link to="/register" className="owner-banner-reg-link">{t('addYourShop')}</Link>
+      </div>
+    </div>
+  </aside>
 }
 
 function DirectoryMap({ businesses, origin }) {
@@ -426,21 +332,21 @@ export default function Home() {
   const filteredLanding = !query && !category && !area && !map && filter === 'open'
   const locationError = geolocation === 'locationDenied' || geolocation === 'locationUnsupported'
 
+  const landingOpenList = useMemo(() => {
+    const openOnly = recent.filter((business) => availability(business, now, trustworthy) === 'open')
+    return openOnly.length > 0 ? openOnly : recent
+  }, [recent, now, trustworthy])
+
   return <main id="main" className="home-page">
     <Hero
       query={query}
-      onSearch={(q) => change({ q, category: '', status: 'all' })}
+      onSearch={(q, nextArea) => change({ q, area: nextArea || '', category: '', status: 'all' })}
       onVoiceIntent={(intent) => change({ q: intent.q || '', area: intent.area || '', category: intent.category || '', status: intent.status || 'all', view: '' })}
-      useNearby={useNearby}
       areas={areas}
       area={area}
-      onFinderAction={(changes) => change(changes)}
+      onAreaChange={(nextArea) => change({ area: nextArea, status: nextArea ? 'all' : '' })}
       businesses={businesses}
       categories={categoryItems}
-      now={now}
-      openCount={openCount}
-      categoryCount={categoryItems.length}
-      trustworthy={trustworthy}
     />
     <div className="container home-body">
       {locationError && <div className="home-notice"><Notice error>{t(geolocation)}</Notice></div>}
@@ -448,61 +354,74 @@ export default function Home() {
       <Categories items={categoryItems} selected={category} onSelect={(id) => change({ category: id, q: '', status: 'all' })} />
 
       <section className="home-section directory-section" id="directory" aria-labelledby="directory-heading">
-        <div className="section-heading directory-heading">
-          <div>
-            <h2 id="directory-heading">{filter === 'open' && !query && !category && <span className="heading-dot" aria-hidden="true" />}{directoryTitle}</h2>
-            {query ? <p>{t('resultFor')} <strong>“{query}”</strong></p> : filter === 'open'
-              ? <p>{t('openNote')}</p> : null}
-          </div>
-          <div className="view-toggle" aria-label={t('mapView')}>
-            <button className={!showMap ? 'view-active' : ''} type="button" aria-pressed={!showMap}
-              onClick={() => change({ view: '', status: filter })}><List size={17} />{t('list')}</button>
-            <button className={showMap ? 'view-active' : ''} type="button" aria-pressed={showMap} disabled={!online}
-              onClick={() => change({ view: 'map', status: filter })}><Map size={17} />{t('map')}</button>
-          </div>
+        <div className="open-bar-header">
+          <h2 id="directory-heading">
+            <span className="open-bar-dot" aria-hidden="true" />
+            {filteredLanding ? t('openRightNowBar') : directoryTitle}
+          </h2>
+          {filteredLanding ? (
+            <button type="button" className="open-bar-link" onClick={() => change({ status: 'all' })}>
+              <span>{t('viewAllArrow')}</span><ArrowRight size={16} aria-hidden="true" />
+            </button>
+          ) : (
+            <div className="view-toggle" aria-label={t('mapView')}>
+              <button className={!showMap ? 'view-active' : ''} type="button" aria-pressed={!showMap}
+                onClick={() => change({ view: '', status: filter })}><List size={16} />{t('list')}</button>
+              <button className={showMap ? 'view-active' : ''} type="button" aria-pressed={showMap} disabled={!online}
+                onClick={() => change({ view: 'map', status: filter })}><Map size={16} />{t('map')}</button>
+            </div>
+          )}
         </div>
-        <div className="directory-toolbar">
-          <div className="filter-pills" aria-label={t('currentFilters')}>
-            {filters.map(({ id, label, icon: Icon }) => <button type="button" key={id} aria-pressed={filter === id}
-              className={'filter-pill' + (filter === id ? ' filter-active' : '')} onClick={() => change({ status: id })}>
-              {Icon && <Icon size={14} />}{t(label)}
-            </button>)}
-            {category && <button className="filter-pill category-filter" type="button" onClick={() => change({ category: '' })}
-              aria-label={t('clearFilters') + ' · ' + (categoryLabel || category)}><X size={14} />{categoryLabel || category}</button>}
-            {area && <button className="filter-pill category-filter" type="button" onClick={() => change({ area: '' })}
-              aria-label={t('clearFilters') + ' · ' + (areaLabel || area)}><X size={14} />{areaLabel || area}</button>}
+
+        {!filteredLanding && (
+          <div className="directory-toolbar">
+            <div className="filter-pills" aria-label={t('currentFilters')}>
+              {filters.map(({ id, label, icon: Icon }) => <button type="button" key={id} aria-pressed={filter === id}
+                className={'filter-pill' + (filter === id ? ' filter-active' : '')} onClick={() => change({ status: id })}>
+                {Icon && <Icon size={14} />}{t(label)}
+              </button>)}
+              {category && <button className="filter-pill category-filter" type="button" onClick={() => change({ category: '' })}
+                aria-label={t('clearFilters') + ' · ' + (categoryLabel || category)}><X size={14} />{categoryLabel || category}</button>}
+              {area && <button className="filter-pill category-filter" type="button" onClick={() => change({ area: '' })}
+                aria-label={t('clearFilters') + ' · ' + (areaLabel || area)}><X size={14} />{areaLabel || area}</button>}
+            </div>
+            <div className="directory-preferences">
+              <label className="sort-select"><Clock3 size={16} aria-hidden="true" />
+                <select value={sort} aria-label={t('sortBy')} disabled={geolocation === 'findingLocation'} onChange={async (event) => {
+                  const value = event.target.value
+                  if (value === 'nearest' && !origin && !await requestLocation()) return
+                  change({ sort: value })
+                }}><option value="recent">{t('recentlyUpdated')}</option><option value="nearest">{t('nearest')}</option></select>
+                <ChevronDown size={14} aria-hidden="true" />
+              </label>
+              <label className="data-saver-toggle"><input type="checkbox" checked={dataSaver}
+                onChange={(event) => setDataSaver(event.target.checked)} />{t('dataSaver')}</label>
+            </div>
           </div>
-          <div className="directory-preferences">
-            <label className="sort-select"><MapPin size={16} aria-hidden="true" />
-              <select value={area} aria-label={t('selectArea')} onChange={(event) => change({ area: event.target.value })}>
-                <option value="">{t('allAreas')}</option>
-                {areas.map((entry) => <option value={entry.id} key={entry.id}>{localValue(entry, 'name', language)}</option>)}
-              </select>
-              <ChevronDown size={14} aria-hidden="true" />
-            </label>
-            <label className="sort-select"><Clock3 size={16} aria-hidden="true" />
-              <select value={sort} aria-label={t('sortBy')} disabled={geolocation === 'findingLocation'} onChange={async (event) => {
-                const value = event.target.value
-                if (value === 'nearest' && !origin && !await requestLocation()) return
-                change({ sort: value })
-              }}><option value="recent">{t('recentlyUpdated')}</option><option value="nearest">{t('nearest')}</option></select>
-              <ChevronDown size={14} aria-hidden="true" />
-            </label>
-            <label className="data-saver-toggle"><input type="checkbox" checked={dataSaver}
-              onChange={(event) => setDataSaver(event.target.checked)} />{t('dataSaver')}</label>
-          </div>
-        </div>
+        )}
+
         <div className="sr-only" role="status">{!loading && new Intl.NumberFormat(locale).format(filtered.length) + ' ' + t('results')}</div>
         <DirectoryNotice />
-        {loading ? <Pending /> : <>
+
+        {loading ? <Pending /> : filteredLanding ? (
+          landingOpenList.length > 0 ? (
+            <div className="listings-grid">
+              {landingOpenList.slice(0, 4).map((business, index) => <ListingCard business={business} key={business.id} eager={index < 4} />)}
+            </div>
+          ) : (
+            <Empty title={emptyTitle} hint={emptyHint} icon={Store}>
+              <button className="button button-primary" type="button" onClick={() => change({ status: 'all' })}>{t('allBusinesses')}</button>
+            </Empty>
+          )
+        ) : <>
           {showMap && <DirectoryMap key={search} businesses={filtered} origin={origin} />}
           {!filtered.length && <Empty title={emptyTitle} hint={emptyHint} icon={medicalFinder ? Cross : filter === 'saved' ? Heart : Store}>
-            <button className="button button-outline" type="button"
+            <button className="button button-primary" type="button"
               onClick={() => change(filter === 'open' ? { status: 'all' } : { q: '', category: '', area: '', status: 'all', sort: '' })}>
               {t(medicalFinder ? 'allMedicalShops' : filter === 'open' || filter === 'saved' ? 'allBusinesses' : 'clearFilters')}</button>
           </Empty>}
           {!showMap && filtered.length > 0 && <div className="listings-grid">
-            {filtered.slice(0, limit).map((business, index) => <ListingCard business={business} key={business.id} eager={index < 3} />)}
+            {filtered.slice(0, limit).map((business, index) => <ListingCard business={business} key={business.id} eager={index < 4} />)}
           </div>}
           {!showMap && limit < filtered.length && <div className="load-more">
             <button className="button button-outline" type="button"
@@ -511,16 +430,12 @@ export default function Home() {
         </>}
       </section>
 
-      {filteredLanding && recent.length > 0 && <RecentListings businesses={recent.slice(0, 3)} />}
-      {filteredLanding && featured.length > 0 && <section className="home-section featured-section" aria-labelledby="featured-heading">
-        <div className="section-heading"><h2 id="featured-heading">{t('featured')}</h2></div>
-        <div className="listings-grid">{featured.map((business) => <ListingCard key={business.id} business={business} />)}</div>
-      </section>}
-      {filteredLanding && <section className="owner-cta">
-        <div className="owner-cta-icon"><Store size={29} strokeWidth={1.55} /></div>
-        <div><h2>{t('ownLocal')}</h2><p>{t('ownerCta')}</p></div>
-        <Link to="/register" className="button button-cta"><Plus size={17} />{t('listBusiness')}<span className="cta-chevron" aria-hidden="true"><ChevronRight size={15} /></span></Link>
-      </section>}
+      {filteredLanding && (
+        <section className="home-bottom-split" aria-labelledby="recent-heading">
+          <RecentListings businesses={recent.slice(0, 3)} />
+          <OwnerBannerCard />
+        </section>
+      )}
     </div>
   </main>
 }

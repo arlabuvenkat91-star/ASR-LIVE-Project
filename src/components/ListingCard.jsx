@@ -54,11 +54,11 @@ export function ListingActions({ business, includeDetails = false }) {
   const { origin } = useDirectory()
   return <div className="listing-actions">
     {business.phone
-      ? <a className="button button-call" href={'tel:' + business.phone.replace(/[^\d+]/g, '')}><Phone size={15} />{t('call')}</a>
-      : <button className="button button-call" type="button" disabled><Phone size={15} />{t('call')}</button>}
-    <a className="button button-outline" href={directionsUrl(business, origin)} target="_blank"
+      ? <a className="button button-call-blue" href={'tel:' + business.phone.replace(/[^\d+]/g, '')}><Phone size={15} />{t('callShort')}</a>
+      : <button className="button button-call-blue" type="button" disabled><Phone size={15} />{t('callShort')}</button>}
+    <a className="button button-directions-blue" href={directionsUrl(business, origin)} target="_blank"
       rel="noopener noreferrer"><Navigation size={15} />{t('directions')}</a>
-    {includeDetails && <Link className="button button-details" to={'/business/' + business.id}>{t('details')}</Link>}
+    {includeDetails && <Link className="button button-details-subtle" to={'/business/' + business.id}>{t('details')}</Link>}
   </div>
 }
 
@@ -132,44 +132,43 @@ export function ListingCard({ business, eager }) {
   const { categoryMap, now, trustworthy, origin, showMedia } = useDirectory()
   const category = categoryMap.get(business.category_id)
   const name = localValue(business, 'name', language)
-  const address = localValue(business, 'address', language)
   const village = localValue(business, 'village', language)
   const mandal = localValue(business, 'mandal', language)
   const today = business.hours.find((item) => item.day === indiaWeekday(now))
   const distance = distanceKm(business, origin)
+  const statusCode = availability(business, now, trustworthy)
+  const Icon = categoryIcons[category?.icon] || Store
+  const locationText = [village || mandal, Number.isFinite(distance) ? new Intl.NumberFormat(locale, { maximumFractionDigits: 1, style: 'unit', unit: 'kilometer' }).format(distance) : ''].filter(Boolean).join(' · ')
   return <m.article className="listing-card" initial={showMedia && { opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.24 }}>
-    <div className={'card-image' + (showMedia ? '' : ' card-image-compact')}>
-      {showMedia && <Link to={'/business/' + business.id} className="card-image-link" aria-label={name}>
-        <ListingImage photo={business.photos[0]} name={name} category={category} eager={eager} />
-        {business.photos.length > 0 && (
-          <span className="card-photo-badge" aria-label={business.photos.length + ' ' + t('photos')}>
-            <Camera size={12} aria-hidden="true" />{business.photos.length}
-          </span>
-        )}
-      </Link>}
-      <div className="card-status"><StatusPill code={availability(business, now, trustworthy)} /></div>
-      <SavedButton business={business} />
-    </div>
-    <div className="card-body">
-      <div className="card-kicker">
-        <span className="card-category">{localValue(category, 'name', language) || t('other')}</span>
-        <div className="card-kicker-meta">
-          <TrustBadge business={business} now={now} trustworthy={trustworthy} />
-          <Verification business={business} />
+    transition={{ duration: 0.22 }}>
+    <div className="card-main-row">
+      <div className={'card-image' + (showMedia ? '' : ' card-image-compact')}>
+        {showMedia && <Link to={'/business/' + business.id} className="card-image-link" aria-label={name}>
+          <ListingImage photo={business.photos[0]} name={name} category={category} eager={eager} />
+          {business.photos.length > 0 && (
+            <span className="card-photo-badge" aria-label={business.photos.length + ' ' + t('photos')}>
+              <Camera size={11} aria-hidden="true" />{business.photos.length}
+            </span>
+          )}
+        </Link>}
+        <SavedButton business={business} />
+      </div>
+      <div className="card-body">
+        <h3><Link to={'/business/' + business.id}>{name}</Link></h3>
+        <div className="card-cat-row">
+          <span className={'card-cat-dot tone-' + (category?.tone || 'mint')} aria-hidden="true"><Icon size={12} strokeWidth={2.3} /></span>
+          <span className="card-category">{localValue(category, 'name', language) || t('other')}</span>
+        </div>
+        <div className="card-loc-status">
+          <span className="card-village"><MapPin size={13} aria-hidden="true" />{locationText || t('region')}</span>
+          <StatusPill code={statusCode} />
+        </div>
+        <div className="card-hours">
+          <Clock3 size={13} aria-hidden="true" />
+          <span>{hoursLabel(today, language, t)}</span>
         </div>
       </div>
-      <h3><Link to={'/business/' + business.id}>{name}</Link></h3>
-      <div className="card-info">
-        <div><MapPin size={16} /><span>{[address, village, mandal !== village && mandal, business.district && business.district !== mandal && business.district].filter(Boolean).join(', ')}</span></div>
-        <div><Clock3 size={16} /><span>{t('hoursToday')} · {hoursLabel(today, language, t)}</span></div>
-        <div><Phone size={15} /><span>{business.phone || t('phoneUnavailable')}</span></div>
-      </div>
-      <div className="card-update">
-        <UpdatedTime business={business} />
-        {Number.isFinite(distance) && <span>{new Intl.NumberFormat(locale, { maximumFractionDigits: 1, style: 'unit', unit: 'kilometer' }).format(distance)}</span>}
-      </div>
-      <ListingActions business={business} includeDetails />
     </div>
+    <ListingActions business={business} />
   </m.article>
 }

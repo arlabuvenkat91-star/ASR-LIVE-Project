@@ -1,36 +1,35 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, ChevronDown, ChevronRight, CircleAlert, Compass, Eye, EyeOff, Globe2, Grid2X2, Heart, LogOut, Map, MapPin, Menu, Plus, Search, ShieldCheck, Sparkles, Store, UserRound, X } from 'lucide-react'
+import { Bell, ChevronDown, ChevronRight, CircleAlert, Compass, Eye, EyeOff, Grid2X2, Heart, Home as HomeIcon, LogOut, Map, MapPin, Menu, Plus, Search, ShieldCheck, Sparkles, Store, UserRound, X, Zap } from 'lucide-react'
 import { useLanguage } from '../lib/language'
 import { useDirectory } from '../lib/directory'
 import { supabaseHost } from '../lib/api'
 
-export function Brand() {
+export function Brand({ inverted = false }) {
   const { t } = useLanguage()
-  return <Link to="/" className="brand" aria-label={'ASR LIVE · ' + t('brandTag')}>
-    <img src="/images/asr-live-logo.jpg" width="54" height="40" alt="ASR LIVE logo" className="brand-icon" />
+  return <Link to="/" className={'brand' + (inverted ? ' brand-inverted' : '')} aria-label={'ASR LIVE · ' + t('brandTag')}>
+    <img src="/images/asr-live-logo.jpg" width="56" height="42" alt="ASR LIVE logo" className="brand-icon" />
     <span className="brand-text">
-      <span className="brand-name">ASR <strong>LIVE</strong></span>
+      <span className="brand-name">ASR <span className="brand-live-pill">LIVE</span></span>
       <span className="brand-tag">{t('brandTag')}</span>
     </span>
   </Link>
 }
 
-function LanguageSelect() {
+function LanguageSwitch({ compact = false }) {
   const { language, setLanguage, t } = useLanguage()
-  return <label className="language-select">
-    <Globe2 size={15} aria-hidden="true" />
-    <select aria-label={t('changeLanguage')} value={language} onChange={(event) => setLanguage(event.target.value)}>
-      <option value="en">{t('english')}</option>
-      <option value="te">{t('telugu')}</option>
-      <option value="hi">{t('hindi')}</option>
-    </select>
-    <ChevronDown size={12} className="language-chevron" aria-hidden="true" />
-  </label>
+  return <div className={'lang-switch' + (compact ? ' is-compact' : '')} role="group" aria-label={t('changeLanguage')}>
+    <button type="button" className={language === 'te' ? 'is-active' : ''} aria-pressed={language === 'te'}
+      onClick={() => setLanguage('te')}>తెలుగు</button>
+    <button type="button" className={language === 'en' ? 'is-active' : ''} aria-pressed={language === 'en'}
+      onClick={() => setLanguage('en')}>{compact ? 'EN' : 'English'}</button>
+    {!compact && <button type="button" className={language === 'hi' ? 'is-active' : ''} aria-pressed={language === 'hi'}
+      onClick={() => setLanguage('hi')}>हिन्दी</button>}
+  </div>
 }
 
 export function Header() {
-  const { t } = useLanguage()
+  const { t, language, setLanguage } = useLanguage()
   const { alerts } = useDirectory()
   const { key, pathname, hash, search } = useLocation()
   const [navKey, setNavKey] = useState(null)
@@ -39,61 +38,89 @@ export function Header() {
   const map = params.get('view') === 'map'
   const savedOnly = params.get('status') === 'saved'
   const links = [
-    { link: '/', label: 'discover', icon: Compass, active: pathname === '/' && !map && !savedOnly && hash !== '#categories' },
+    { link: '/', label: 'homeNav', icon: HomeIcon, active: pathname === '/' && !map && !savedOnly && hash !== '#categories' && !params.get('status') },
+    { link: '/?status=all#directory', label: 'exploreShopsNav', icon: Store, active: pathname === '/' && params.get('status') === 'all' && !map },
     { link: '/#categories', label: 'categories', icon: Grid2X2, active: pathname === '/' && hash === '#categories' },
     { link: '/?view=map&status=all#directory', label: 'mapView', icon: Map, active: pathname === '/' && map },
-    { link: '/?status=saved#directory', label: 'saved', icon: Heart, active: pathname === '/' && savedOnly, count: alerts.length },
   ]
-  const renderLinks = () => links.map(({ link, label, icon: Icon, active, count }) => <Link
+  const renderLinks = () => links.map(({ link, label, icon: Icon, active }) => <Link
     key={label} to={link} className={'nav-link' + (active ? ' nav-current' : '')}
     aria-current={active ? 'page' : undefined} onClick={() => setNavKey(null)}
-  ><Icon size={15} />{t(label)}{count > 0 && <span className="nav-badge">{count}</span>}</Link>)
+  ><Icon size={15} />{t(label)}</Link>)
 
   return <header className="site-header">
     <a href="#main" className="skip-link">{t('skipContent')}</a>
-    <div className="header-utility-wrap">
-      <div className="container header-utility">
-        <div className="utility-links">
-          {alerts.length > 0 && <Link to="/?status=saved#directory" className="utility-link utility-alert">
-            <Bell size={13} />{alerts.length} {t('followUpdatesTitle')}
-          </Link>}
-          <Link to="/#directory" className="utility-link"><Search size={13} />{t('search')}</Link>
-          <Link to="/owner" className="utility-link"><Store size={13} />{t('ownerLogin')}</Link>
-          <Link to="/account" className="utility-link"><UserRound size={13} />{t('account')}</Link>
-          <Link to="/admin" className="utility-link"><ShieldCheck size={13} />{t('adminPortal')}</Link>
-        </div>
-        <LanguageSelect />
-      </div>
-    </div>
     <div className="container header-layout">
       <Brand />
       <nav className="desktop-nav" aria-label={t('discover')}>{renderLinks()}</nav>
       <div className="header-actions">
-        <Link className="button button-cta header-owner" to="/register">
-          <span>{t('listBusiness')}</span>
-          <span className="cta-chevron" aria-hidden="true"><ChevronRight size={15} /></span>
+        <div className="desktop-lang"><LanguageSwitch /></div>
+        <div className="mobile-lang"><LanguageSwitch compact /></div>
+        <span className="header-divider" aria-hidden="true" />
+        <Link className="button button-yellow header-owner" to="/owner">
+          <UserRound size={15} /><span>{t('ownerLogin')}</span>
         </Link>
         <button className="icon-button mobile-menu-button" type="button" aria-expanded={menuOpen} aria-controls="mobile-nav"
           aria-label={t(menuOpen ? 'close' : 'openNavigation')} onClick={() => setNavKey(menuOpen ? null : key)}>
-          {menuOpen ? <X size={21} /> : <Menu size={21} />}
+          {menuOpen ? <X size={22} /> : <Menu size={22} />}
         </button>
       </div>
     </div>
     <nav className="container mobile-nav" id="mobile-nav" hidden={!menuOpen} aria-label={t('discover')}>
       {renderLinks()}
-      <Link className="nav-link" to="/owner" onClick={() => setNavKey(null)}><Store size={15} />{t('ownerLogin')}</Link>
-      <Link className="nav-link" to="/account" onClick={() => setNavKey(null)}><UserRound size={15} />{t('account')}</Link>
+      <Link className="nav-link" to="/?status=saved#directory" onClick={() => setNavKey(null)}>
+        <Heart size={15} />{t('favoritesNav')}{alerts.length > 0 && <span className="nav-badge">{alerts.length}</span>}
+      </Link>
+      <Link className="nav-link" to="/register" onClick={() => setNavKey(null)}><Plus size={15} />{t('ownerRegisterTitle')}</Link>
+      <Link className="nav-link" to="/owner" onClick={() => setNavKey(null)}><Store size={15} />{t('ownerPortal')}</Link>
       <Link className="nav-link" to="/admin" onClick={() => setNavKey(null)}><ShieldCheck size={15} />{t('adminPortal')}</Link>
-      <Link className="button button-cta" to="/register" onClick={() => setNavKey(null)}><Plus size={16} />{t('listBusiness')}</Link>
+      <Link className="nav-link" to="/account" onClick={() => setNavKey(null)}><UserRound size={15} />{t('account')}</Link>
+      <div className="mobile-nav-langs" role="group" aria-label={t('changeLanguage')}>
+        {[['en', 'English'], ['te', 'తెలుగు'], ['hi', 'हिन्दी']].map(([code, label]) => (
+          <button key={code} type="button" className={language === code ? 'is-active' : ''}
+            onClick={() => setLanguage(code)}>{label}</button>
+        ))}
+      </div>
     </nav>
   </header>
+}
+
+export function MobileBottomNav() {
+  const { t } = useLanguage()
+  const { pathname, hash, search } = useLocation()
+  const params = new URLSearchParams(search)
+  const isMap = params.get('view') === 'map'
+  const isSaved = params.get('status') === 'saved'
+  const items = [
+    { to: '/', label: 'homeNav', icon: HomeIcon, active: pathname === '/' && !isMap && !isSaved && hash !== '#categories' },
+    { to: '/#categories', label: 'categories', icon: Grid2X2, active: pathname === '/' && hash === '#categories' },
+    { to: '/?view=map&status=all#directory', label: 'nearbyNav', icon: MapPin, active: pathname === '/' && isMap },
+    { to: '/?status=saved#directory', label: 'favoritesNav', icon: Heart, active: pathname === '/' && isSaved },
+    { to: '/owner', label: 'profileNav', icon: UserRound, active: pathname.startsWith('/owner') || pathname.startsWith('/account') || pathname.startsWith('/admin') },
+  ]
+  return <nav className="mobile-bottom-nav" aria-label={t('discover')}>
+    {items.map(({ to, label, icon: Icon, active }) => (
+      <Link key={label} to={to} className={'bottom-nav-item' + (active ? ' is-active' : '')} aria-current={active ? 'page' : undefined}>
+        <Icon size={20} strokeWidth={active ? 2.3 : 1.9} />
+        <span>{t(label)}</span>
+      </Link>
+    ))}
+  </nav>
 }
 
 export function Footer() {
   const { t } = useLanguage()
   return <footer className="site-footer">
     <div className="container footer-main">
-      <Brand />
+      <Brand inverted />
+      <div className="footer-highlights">
+        <span><Zap size={16} className="hl-yellow" aria-hidden="true" />{t('footerRealTime')}</span>
+        <span><MapPin size={16} className="hl-yellow" aria-hidden="true" />{t('footerDistrict')}</span>
+        <span><Heart size={16} className="hl-rose" aria-hidden="true" />{t('footerSupport')}</span>
+      </div>
+      <div className="footer-tagline">{t('footerTagline')}</div>
+    </div>
+    <div className="container footer-links-row">
       <nav aria-label={t('discover')}>
         <Link to="/#categories">{t('categories')}</Link>
         <Link to="/?view=map&status=all#directory">{t('mapView')}</Link>
@@ -103,7 +130,12 @@ export function Footer() {
         <Link to="/admin">{t('adminPortal')}</Link>
       </nav>
     </div>
-    <div className="container footer-foot"><span>{t('copyright')}</span><span><MapPin size={14} />{t('region')}</span></div>
+    <div className="footer-bottom">
+      <div className="container footer-foot">
+        <span>{t('allRightsReserved')}</span>
+        <span><MapPin size={14} />{t('region')}</span>
+      </div>
+    </div>
   </footer>
 }
 
