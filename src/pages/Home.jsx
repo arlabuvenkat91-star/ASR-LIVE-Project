@@ -390,13 +390,13 @@ export default function Home() {
       categories={categoryItems}
     />
     <div className="container home-body">
+      <Categories items={categoryItems} selected={category} onSelect={(id) => change({ category: id, q: '', status: 'all' })} />
       {locationError && <div className="home-notice"><Notice error>{t(geolocation)}</Notice></div>}
       <FollowAlertsBanner
         categories={categoryItems}
         showCategoryPicker={filter === 'saved'}
         onSelectCategory={(id) => change({ category: id, q: '', status: 'all' })}
       />
-      <Categories items={categoryItems} selected={category} onSelect={(id) => change({ category: id, q: '', status: 'all' })} />
 
       <section className="home-section directory-section" id="directory" aria-labelledby="directory-heading">
         <div className="open-bar-header">
