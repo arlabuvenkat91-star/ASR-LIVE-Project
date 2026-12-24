@@ -927,6 +927,40 @@ select option, select optgroup { background: #fff; color: var(--ink); }
 .owner-gate-head h2, .owner-profile-card h2 { margin: 0; color: var(--navy); display: inline-flex; align-items: center; gap: 8px; }
 .status-note { margin: 0; font-size: .8rem; }
 
+/* Smart 10-Min Status Reminder & 1-Click Quick Alert */
+.quick-alert-banner {
+  display: grid; gap: 10px; padding: 14px 16px; border-radius: 14px;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2px solid #f59e0b; box-shadow: 0 8px 24px rgba(245, 158, 11, 0.22);
+}
+.quick-alert-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.quick-alert-head strong { display: inline-flex; align-items: center; gap: 6px; color: #78350f; font-size: 1rem; }
+.quick-alert-head p { margin: 2px 0 0; color: #92400e; font-size: .86rem; font-weight: 600; }
+.quick-alert-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.quick-btn { min-height: 44px; font-weight: 850; font-size: .84rem; border-radius: 10px; border: 1.5px solid transparent; }
+.quick-btn.q-open { background: #16a34a; color: #fff; }
+.quick-btn.q-closed { background: #dc2626; color: #fff; }
+.quick-btn.q-temp { background: #fef08a; border-color: #eab308; color: #713f12; }
+.quick-btn.q-emergency { background: #7f1d1d; color: #fff; }
+
+.reminder-card {
+  display: grid; gap: 10px; padding: 14px; border-radius: 12px;
+  background: #eff6ff; border: 1px solid #bfdbfe;
+}
+.reminder-card h3 { margin: 0; display: inline-flex; align-items: center; gap: 6px; color: var(--navy); font-size: .96rem; }
+.reminder-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: .86rem; font-weight: 700; color: var(--navy); }
+.reminder-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.reminder-grid label { display: grid; gap: 4px; font-size: .8rem; font-weight: 750; color: var(--navy); }
+.reminder-grid input {
+  min-height: 38px; padding: 6px 10px; border-radius: 8px;
+  border: 1px solid var(--line-strong); background: #fff; color: var(--ink);
+}
+.reminder-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@media (max-width: 720px) {
+  .quick-alert-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reminder-grid { grid-template-columns: 1fr; }
+}
+
 /* Notifications */
 .notifications-panel { display: grid; gap: 10px; padding: 14px 16px; border-radius: 14px; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
 .notifications-panel h2 { margin: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--navy); font-size: 1rem; }

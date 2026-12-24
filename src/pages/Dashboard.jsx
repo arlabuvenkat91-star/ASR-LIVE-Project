@@ -8,6 +8,10 @@ import { useDirectory } from '../lib/directory'
 import { useLanguage } from '../lib/language'
 import { isValidPhoto, managedBusinesses, onlineApi, supabase } from '../lib/api'
 import {
+  computeReminderWindow, currentIstDateKey, formatTime12h,
+  learnUsualUpdateTimes, registerStatusServiceWorker, showSmartStatusNotification,
+} from '../lib/reminders'
+import {
   availability, baseCategories, categoryPalette, createHours, directoryAreas,
   fullTimestamp, indiaWeekday, localValue, matchesArea, statuses, statusLabels,
 } from '../lib/domain'
@@ -218,7 +222,119 @@ function OwnerPhotoManager({ business, category, shopName, busy, onUploadPhotos,
   </section>
 }
 
-function DashboardListing({ business, administrator, busy, onEdit, onRemove, moderate, onStatus, onSaveHours, onPreviewPhoto, onUploadPhotos, onDeletePhoto }) {
+function QuickStatusAlertBanner({ alert, busy, onUpdateStatus, onDismiss }) {
+  const { t } = useLanguage()
+  if (!alert) return null
+  const isOpenKind = alert.kind !== 'closed'
+  return <section className="quick-alert-banner" role="alert">
+    <div className="quick-alert-head">
+      <div>
+        <strong><Bell size={17} aria-hidden="true" />{alert.shopName}</strong>
+        <p>{t(isOpenKind ? 'reminderActiveNowOpen' : 'reminderActiveNowClose')} ({formatTime12h(alert.targetTime)})</p>
+      </div>
+      <button type="button" className="icon-button" aria-label={t('close')} onClick={onDismiss}>
+        <X size={18} />
+      </button>
+    </div>
+    <div className="quick-alert-grid">
+      <button type="button" className="button quick-btn q-open" disabled={busy}
+        onClick={() => onUpdateStatus(alert.shopId, 'open')}>
+        🟢 {t('btnQuickOpen')}
+      </button>
+      <button type="button" className="button quick-btn q-closed" disabled={busy}
+        onClick={() => onUpdateStatus(alert.shopId, 'closed')}>
+        🔴 {t('btnQuickClosed')}
+      </button>
+      <button type="button" className="button quick-btn q-temp" disabled={busy}
+        onClick={() => onUpdateStatus(alert.shopId, 'temporary')}>
+        🟡 {t('btnTempClosed')}
+      </button>
+      <button type="button" className="button quick-btn q-emergency" disabled={busy}
+        onClick={() => onUpdateStatus(alert.shopId, 'emergency')}>
+        🚨 {t('btnEmergencyClosed')}
+      </button>
+    </div>
+  </section>
+}
+
+function SmartReminderCard({ business, reminder, history, busy, onSave, onTriggerTest }) {
+  const { t, language } = useLanguage()
+  const shopName = localValue(business, 'name', language)
+  const shopHistory = history.filter((row) => row.shop_id === business.id)
+  const learned = learnUsualUpdateTimes(shopHistory, business.hours || [])
+  const [enabled, setEnabled] = useState(reminder ? Boolean(reminder.enabled) : true)
+  const [openTime, setOpenTime] = useState(reminder?.usual_open_time ? String(reminder.usual_open_time).slice(0, 5) : learned.openTime)
+  const [closeTime, setCloseTime] = useState(reminder?.usual_close_time ? String(reminder.usual_close_time).slice(0, 5) : learned.closeTime)
+  const [leadMinutes, setLeadMinutes] = useState(Number(reminder?.lead_minutes || 10))
+  const [perm, setPerm] = useState(() => (typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'))
+
+  const openWindow = computeReminderWindow(openTime, leadMinutes)
+  const closeWindow = computeReminderWindow(closeTime, leadMinutes)
+
+  async function enableAlerts() {
+    if (typeof Notification === 'undefined') return
+    const result = await Notification.requestPermission()
+    setPerm(result)
+    if (result === 'granted') await registerStatusServiceWorker()
+  }
+
+  async function handleSave(event) {
+    event.preventDefault()
+    await onSave(business.id, {
+      enabled,
+      usual_open_time: openTime,
+      usual_close_time: closeTime,
+      lead_minutes: Math.max(1, Math.min(60, Number(leadMinutes) || 10)),
+    })
+  }
+
+  return <form className="reminder-card" onSubmit={handleSave}>
+    <div className="panel-heading">
+      <div>
+        <h3><Bell size={16} aria-hidden="true" />{t('smartReminderTitle')}</h3>
+        <p className="muted status-note">{t('smartReminderDesc')}</p>
+      </div>
+      {learned.learnedFromHistory && <span className="quiet-badge">{t('autoLearnedBadge')}</span>}
+    </div>
+    <label className="reminder-toggle">
+      <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
+      <span>{t('reminderEnabledToggle')}</span>
+    </label>
+    <div className="reminder-grid">
+      <label>{t('usualOpenLabel')}
+        <input type="time" value={openTime} required onChange={(e) => setOpenTime(e.target.value)} />
+        <small className="muted">{t('alertAtLabel')}: <strong>{formatTime12h(openWindow.alertTime)}</strong></small>
+      </label>
+      <label>{t('usualCloseLabel')}
+        <input type="time" value={closeTime} required onChange={(e) => setCloseTime(e.target.value)} />
+        <small className="muted">{t('alertAtLabel')}: <strong>{formatTime12h(closeWindow.alertTime)}</strong></small>
+      </label>
+      <label>{t('leadMinutesLabel')}
+        <input type="number" min={1} max={60} value={leadMinutes} required
+          onChange={(e) => setLeadMinutes(Number(e.target.value))} />
+      </label>
+    </div>
+    <div className="reminder-actions">
+      <button type="submit" className="button button-primary" disabled={busy}>{t('saveReminderBtn')}</button>
+      {perm === 'granted' ? (
+        <span className="status-pill status-open">{t('alertsEnabledBadge')}</span>
+      ) : perm === 'denied' ? (
+        <span className="muted status-note">{t('alertsBlockedHint')}</span>
+      ) : perm !== 'unsupported' ? (
+        <button type="button" className="button button-outline" onClick={() => void enableAlerts()}>
+          <Bell size={15} />{t('enableMobileAlertsBtn')}
+        </button>
+      ) : null}
+      <button type="button" className="button button-outline" disabled={busy}
+        onClick={() => void onTriggerTest({ shopId: business.id, shopName, kind: 'open', targetTime: openTime, leadMinutes })}>
+        {t('testReminderBtn')}
+      </button>
+    </div>
+    <p className="muted status-note">{t('reminderHonestNote')}</p>
+  </form>
+}
+
+function DashboardListing({ business, administrator, busy, onEdit, onRemove, moderate, onStatus, onSaveHours, onPreviewPhoto, onUploadPhotos, onDeletePhoto, reminder, history, onSaveReminder, onTestReminder }) {
   const { t, language } = useLanguage()
   const { categoryMap, now, trustworthy } = useDirectory()
   const [copied, setCopied] = useState(false)
@@ -321,6 +437,15 @@ function DashboardListing({ business, administrator, busy, onEdit, onRemove, mod
         onUploadPhotos={onUploadPhotos}
         onDeletePhoto={onDeletePhoto}
         onPreviewPhoto={onPreviewPhoto}
+      />
+      <SmartReminderCard
+        key={business.id + '-' + (reminder?.updated_at || 'new')}
+        business={business}
+        reminder={reminder}
+        history={history || emptyRows}
+        busy={busy}
+        onSave={onSaveReminder}
+        onTriggerTest={onTestReminder}
       />
       <p className="muted status-note">{t('ownerStatusHint')}</p>
     </>}
@@ -572,10 +697,13 @@ export default function Dashboard({ type }) {
     profiles: emptyRows,
     notifications: emptyRows,
     statusHistory: emptyRows,
+    reminders: emptyRows,
     loading: true,
     error: false,
     schemaError: '',
   })
+  const [quickAlert, setQuickAlert] = useState(null)
+  const quickHandledRef = useRef(false)
   const [realtimeState, setRealtimeState] = useState({ status: 'CONNECTING', error: '' })
   const [editor, setEditor] = useState(!administrator && params.get('add') === '1' ? 'new' : null)
   const [categoryEditor, setCategoryEditor] = useState(null)
@@ -604,9 +732,12 @@ export default function Dashboard({ type }) {
         onlineApi.loadNotifications(administrator, user.id).then((data) => ({ ok: true, data })).catch(() => ({ ok: true, data: emptyRows })),
       ])
       const shopIds = businesses.map((item) => item.id)
-      const statusHistory = !administrator && shopIds.length > 0
-        ? await onlineApi.loadStatusHistory(shopIds).catch(() => emptyRows)
-        : emptyRows
+      const [statusHistory, reminders] = !administrator && shopIds.length > 0
+        ? await Promise.all([
+            onlineApi.loadStatusHistory(shopIds).catch(() => emptyRows),
+            onlineApi.loadOwnerReminders().catch(() => emptyRows),
+          ])
+        : [emptyRows, emptyRows]
       const schemaError = !reqRes.ok ? reqRes.error : (!profilesRes.ok ? profilesRes.error : '')
       console.info('[ASR LIVE] Dashboard data loaded:', {
         role: administrator ? 'ADMIN' : 'SHOP_OWNER',
@@ -614,6 +745,7 @@ export default function Dashboard({ type }) {
         requests: reqRes.data.length,
         pendingRequests: reqRes.data.filter((r) => r.status === 'pending').length,
         notifications: notifRes.data.length,
+        reminders: reminders.length,
         schemaError: schemaError || null,
       })
       if (sequence === loadSequence.current) {
@@ -624,6 +756,7 @@ export default function Dashboard({ type }) {
           profiles: profilesRes.data,
           notifications: notifRes.data,
           statusHistory,
+          reminders,
           loading: false,
           error: false,
           schemaError,
@@ -752,6 +885,104 @@ export default function Dashboard({ type }) {
   const requests = [...rawRequests, ...fallbackRequests]
   const notifications = onlineRows.notifications
   const statusHistory = onlineRows.statusHistory
+  const reminders = onlineRows.reminders
+  const reminderMap = useMemo(() => new Map(reminders.map((item) => [item.shop_id, item])), [reminders])
+
+  // Register Service Worker & handle 1-click notification actions
+  useEffect(() => {
+    if (administrator) return undefined
+    void registerStatusServiceWorker()
+    const onMessage = (event) => {
+      const payload = event?.data
+      if (payload?.type !== 'ASR_QUICK_STATUS') return
+      const allowed = new Set(['open', 'closed', 'temporary', 'emergency'])
+      if (payload.shopId && allowed.has(payload.status)) {
+        void run(() => api.setStatus(payload.shopId, payload.status), 'statusUpdatedByOwnerSuccess')
+        setQuickAlert(null)
+      }
+    }
+    navigator.serviceWorker?.addEventListener?.('message', onMessage)
+    return () => navigator.serviceWorker?.removeEventListener?.('message', onMessage)
+  }, [administrator])
+
+  // Handle /owner?quick=<shopId>&status=<code> deep link from mobile notification tap
+  useEffect(() => {
+    if (administrator || onlineRows.loading || quickHandledRef.current) return
+    const qShop = params.get('quick')
+    const qStatus = params.get('status')
+    if (!qShop) return
+    const match = businesses.find((item) => item.id === qShop)
+    if (!match) return
+    quickHandledRef.current = true
+    const allowed = new Set(['open', 'closed', 'temporary', 'emergency'])
+    if (qStatus && allowed.has(qStatus)) {
+      void run(() => api.setStatus(match.id, qStatus), 'statusUpdatedByOwnerSuccess')
+      setQuickAlert(null)
+    } else {
+      setQuickAlert({
+        shopId: match.id,
+        shopName: localValue(match, 'name', language),
+        kind: 'open',
+        targetTime: learnUsualUpdateTimes(statusHistory.filter((r) => r.shop_id === match.id), match.hours || []).openTime,
+      })
+    }
+  }, [administrator, onlineRows.loading, businesses, statusHistory, language])
+
+  // Check every 30s if any approved shop is within the 10-minute reminder window
+  useEffect(() => {
+    if (administrator || onlineRows.loading || !businesses.length) return undefined
+    const checkReminders = () => {
+      const todayKey = currentIstDateKey()
+      const approved = businesses.filter((b) => b.moderation === 'approved')
+      for (const shop of approved) {
+        const rem = reminderMap.get(shop.id)
+        if (rem && rem.enabled === false) continue
+        const learned = learnUsualUpdateTimes(statusHistory.filter((r) => r.shop_id === shop.id), shop.hours || [])
+        const lead = Number(rem?.lead_minutes || 10)
+        const openTime = rem?.usual_open_time ? String(rem.usual_open_time).slice(0, 5) : learned.openTime
+        const closeTime = rem?.usual_close_time ? String(rem.usual_close_time).slice(0, 5) : learned.closeTime
+        const shopName = localValue(shop, 'name', language)
+
+        const openWin = computeReminderWindow(openTime, lead)
+        if (openWin.isDue && rem?.last_notified_open_date !== todayKey) {
+          setQuickAlert({ shopId: shop.id, shopName, kind: 'open', targetTime: openTime })
+          void showSmartStatusNotification({ shopId: shop.id, shopName, kind: 'open', targetTimeLabel: formatTime12h(openTime), leadMinutes: lead })
+          if (rem) void onlineApi.markReminderSent(shop.id, 'open', todayKey).catch(() => {})
+          break
+        }
+        const closeWin = computeReminderWindow(closeTime, lead)
+        if (closeWin.isDue && rem?.last_notified_close_date !== todayKey) {
+          setQuickAlert({ shopId: shop.id, shopName, kind: 'closed', targetTime: closeTime })
+          void showSmartStatusNotification({ shopId: shop.id, shopName, kind: 'closed', targetTimeLabel: formatTime12h(closeTime), leadMinutes: lead })
+          if (rem) void onlineApi.markReminderSent(shop.id, 'closed', todayKey).catch(() => {})
+          break
+        }
+      }
+    }
+    checkReminders()
+    const interval = setInterval(checkReminders, 30000)
+    return () => clearInterval(interval)
+  }, [administrator, onlineRows.loading, businesses, reminderMap, statusHistory, language])
+
+  async function handleSaveReminder(shopId, fields) {
+    await run(() => api.saveOwnerReminder({ shop_id: shopId, owner_id: user.id, ...fields }), 'reminderSavedMsg')
+  }
+
+  async function handleTestReminder({ shopId, shopName, kind, targetTime, leadMinutes }) {
+    setQuickAlert({ shopId, shopName, kind, targetTime })
+    await showSmartStatusNotification({
+      shopId,
+      shopName,
+      kind,
+      targetTimeLabel: formatTime12h(targetTime),
+      leadMinutes,
+    })
+  }
+
+  async function handleQuickStatus(shopId, code) {
+    const ok = await run(() => api.setStatus(shopId, code), 'statusUpdatedByOwnerSuccess')
+    if (ok) setQuickAlert(null)
+  }
 
   const ownIds = new Set(businesses.map((item) => item.id))
   const inbox = administrator ? messages : messages.filter((item) => ownIds.has(item.business_id))
@@ -951,6 +1182,13 @@ export default function Dashboard({ type }) {
       </div>
     )}
 
+    <QuickStatusAlertBanner
+      alert={!administrator ? quickAlert : null}
+      busy={busy}
+      onUpdateStatus={handleQuickStatus}
+      onDismiss={() => setQuickAlert(null)}
+    />
+
     <NotificationsPanel
       notifications={notifications}
       busy={busy}
@@ -1050,6 +1288,10 @@ export default function Dashboard({ type }) {
             onUploadPhotos={handleUploadPhotos}
             onDeletePhoto={handleDeletePhoto}
             onPreviewPhoto={setPhotoPreview}
+            reminder={reminderMap.get(business.id)}
+            history={statusHistory}
+            onSaveReminder={handleSaveReminder}
+            onTestReminder={handleTestReminder}
             moderate={(action) => applyModeration(business.id, action)} />)}</div> : <Empty title={t('nonePending')} />}
         </>}
         {tab === 'history' && !administrator && <StatusHistoryList history={statusHistory} businesses={businesses} />}

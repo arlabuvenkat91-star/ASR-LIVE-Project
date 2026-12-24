@@ -484,4 +484,19 @@ export const onlineApi = {
       session: data?.session || null,
     }
   },
+  loadOwnerReminders: async () => unwrap(await supabase.from('owner_status_reminders').select('*')),
+  saveOwnerReminder: async (row) => unwrap(await supabase
+    .from('owner_status_reminders')
+    .upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'shop_id' })
+    .select()
+    .single()),
+  markReminderSent: async (shopId, kind, dateKey) => {
+    const field = kind === 'open' ? 'last_notified_open_date' : 'last_notified_close_date'
+    return unwrap(await supabase
+      .from('owner_status_reminders')
+      .update({ [field]: dateKey, updated_at: new Date().toISOString() })
+      .eq('shop_id', shopId)
+      .select()
+      .single())
+  },
 }

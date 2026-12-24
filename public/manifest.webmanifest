@@ -1,0 +1,17 @@
+{
+  "name": "ASR LIVE — Know Before You Go",
+  "short_name": "ASR LIVE",
+  "description": "Check live Open / Closed shop status in ASR District and receive 1-tap owner reminders.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3f6fb",
+  "theme_color": "#0b2c63",
+  "icons": [
+    {
+      "src": "/images/asr-live-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

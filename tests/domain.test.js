@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { computeReminderWindow, learnUsualUpdateTimes } from '../src/lib/reminders.js'
 import {
   availability, baseCategories, computeTrustScore, createHours, directoryAreas,
   filterBusinesses, indiaWeekday, MEDICAL_CATEGORY, parseGoogleMapsUrl, parseVoiceQuery,
@@ -162,4 +163,28 @@ test('Google Maps URL parser extracts coordinates and validates owner registrati
     confirmPassword: '',
   }, { skipPassword: true })
   assert.equal(signedInNbsp.valid, true)
+})
+
+test('smart status reminder learns usual IST update times and triggers 10 minutes before', () => {
+  const learned = learnUsualUpdateTimes([
+    { status: 'open', changed_at: '2026-12-20T03:30:00Z' }, // 09:00 IST
+    { status: 'open', changed_at: '2026-12-21T03:32:00Z' }, // 09:02 IST
+    { status: 'open', changed_at: '2026-12-22T03:30:00Z' }, // 09:00 IST
+    { status: 'closed', changed_at: '2026-12-20T14:30:00Z' }, // 20:00 IST
+    { status: 'closed', changed_at: '2026-12-21T14:30:00Z' }, // 20:00 IST
+  ], [])
+  assert.equal(learned.openTime, '09:00')
+  assert.equal(learned.closeTime, '20:00')
+  assert.equal(learned.learnedFromHistory, true)
+
+  // 08:50 IST = 03:20 UTC -> exactly 10 minutes before 09:00 IST
+  const atAlert = computeReminderWindow('09:00', 10, Date.parse('2026-12-24T03:20:00Z'))
+  assert.equal(atAlert.alertTime, '08:50')
+  assert.equal(atAlert.isDue, true)
+  assert.equal(atAlert.minutesUntilTarget, 10)
+
+  // 08:40 IST = 03:10 UTC -> 20 minutes before -> not due yet
+  const tooEarly = computeReminderWindow('09:00', 10, Date.parse('2026-12-24T03:10:00Z'))
+  assert.equal(tooEarly.isDue, false)
+  assert.equal(tooEarly.minutesUntilTarget, 20)
 })
