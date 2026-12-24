@@ -29,19 +29,28 @@
   --shadow-sm: 0 4px 14px rgba(11, 44, 99, 0.06);
   --shadow: 0 10px 28px rgba(11, 44, 99, 0.1);
   --shadow-lg: 0 18px 42px rgba(11, 44, 99, 0.16);
-  --container: 1320px;
+  --container: 100%;
 }
 
 html[lang="te-IN"] { font-family: "Noto Sans Telugu", "DM Sans Variable", sans-serif; }
 html[lang="hi-IN"] { font-family: "Nirmala UI", "Noto Sans Devanagari", "DM Sans Variable", sans-serif; }
 html[lang="te-IN"] .brand-name, html[lang="hi-IN"] .brand-name { font-family: "DM Sans Variable", sans-serif; }
-html { scroll-padding-top: 84px; scroll-behavior: smooth; }
+html { width: 100%; min-height: 100%; scroll-padding-top: 84px; scroll-behavior: smooth; }
 body {
+  width: 100%;
   min-width: 300px;
+  min-height: 100vh;
   margin: 0;
   line-height: 1.5;
   background: var(--background);
   color: var(--ink);
+  overflow-x: hidden;
+}
+#root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100vh;
 }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button:not(:disabled), select:not(:disabled) { cursor: pointer; }
@@ -51,12 +60,18 @@ button, a, input, select, textarea { outline-offset: 2px; }
 img { max-width: 100%; }
 [hidden] { display: none !important; }
 svg { flex-shrink: 0; }
-main { min-height: 60vh; }
+main { flex: 1 0 auto; width: 100%; min-height: 60vh; }
 input[type="search"]::-webkit-search-cancel-button { appearance: none; }
 input[type="checkbox"] { accent-color: var(--blue); }
 select option, select optgroup { background: #fff; color: var(--ink); }
 
-.container { width: min(calc(100% - 48px), var(--container)); margin-inline: auto; }
+.container {
+  width: 100%;
+  max-width: none;
+  padding-inline: clamp(14px, 2.2vw, 32px);
+  margin-inline: auto;
+  box-sizing: border-box;
+}
 .muted { color: var(--muted); }
 .preserve-lines { white-space: pre-wrap; overflow-wrap: anywhere; }
 .rotate-180 { transform: rotate(180deg); }
@@ -247,7 +262,7 @@ select option, select optgroup { background: #fff; color: var(--ink); }
 .hero-search-pill {
   position: relative; z-index: 15;
   display: flex; align-items: center; gap: 6px;
-  max-width: 820px; padding: 6px;
+  max-width: 980px; padding: 6px;
   border-radius: 999px; background: #fff;
   border: 2px solid rgba(255, 255, 255, 0.92);
   box-shadow: 0 14px 36px rgba(7, 29, 68, 0.28);
@@ -436,7 +451,7 @@ select option, select optgroup { background: #fff; color: var(--ink); }
 .view-toggle button.view-active { background: #fff; color: var(--navy); box-shadow: var(--shadow-sm); }
 
 /* Shop Cards (Reference horizontal-first layout) */
-.listings-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.listings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
 .listing-card {
   display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
   padding: 12px; border-radius: 16px; background: #fff;
@@ -705,7 +720,7 @@ select option, select optgroup { background: #fff; color: var(--ink); }
   background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow);
   display: grid; gap: 14px;
 }
-.register-card { width: min(100%, 820px); margin-inline: auto; }
+.register-card { width: min(100%, 1080px); margin-inline: auto; }
 .auth-icon {
   width: 54px; height: 54px; border-radius: 14px; display: grid; place-items: center;
   background: var(--blue-soft); color: var(--blue); border: 1px solid #bfdbfe;
@@ -979,7 +994,7 @@ select option, select optgroup { background: #fff; color: var(--ink); }
 }
 @media (max-width: 900px) {
   body { padding-bottom: 68px; }
-  .container { width: calc(100% - 28px); }
+  .container { width: 100%; padding-inline: 14px; }
   .header-layout { min-height: 60px; gap: 10px; }
   .desktop-nav, .desktop-lang, .header-divider, .header-owner { display: none; }
   .mobile-lang { display: inline-flex; }
